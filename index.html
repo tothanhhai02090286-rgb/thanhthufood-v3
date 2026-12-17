@@ -2,7 +2,7 @@
 <html lang="vi"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Thanh Thư Food - AI Ảnh &amp; Giọng Nói</title>
+    <title>Thanh Thư Food v3 - AI Ảnh &amp; Giọng Nói</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -27,6 +27,18 @@
         .header h1 { font-size: 22px; font-weight: 700; color: #facc15; }
         .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .header-badge { background: #facc15; color: #0f172a; padding: 6px 14px; border-radius: 40px; font-size: 12px; font-weight: 700; }
+        .version-badge {
+            display: inline-block;
+            background: #22c55e;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 2px 10px;
+            border-radius: 40px;
+            margin-left: 8px;
+            vertical-align: middle;
+            letter-spacing: 0.5px;
+        }
         .catalog-manage-btn {
             background: #facc15;
             color: #0f172a;
@@ -698,7 +710,7 @@
     </div>
 
     <div class="header">
-        <h1>🍖 THANH THƯ FOOD</h1>
+        <h1>🍖 THANH THƯ FOOD <span class="version-badge" title="Lưu trữ IndexedDB + Đồng bộ Drive nâng cao">v3</span></h1>
         <div class="header-right">
             <div class="header-badge">🤖 AI Ảnh &amp; Giọng Nói</div>
             <button type="button" class="catalog-manage-btn" id="openCatalogBtn">🛠️ QUẢN LÝ DANH MỤC</button>
