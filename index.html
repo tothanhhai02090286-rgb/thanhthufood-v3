@@ -734,6 +734,10 @@
                 <input type="text" id="customerName" placeholder="Tên khách hàng" value="Khách lẻ">
                 <input type="text" id="customerPhone" placeholder="Số điện thoại">
             </div>
+            <div class="customer-row" style="align-items:center;">
+                <label style="font-weight:700; color:#0f172a; font-size:13px; min-width:130px;">📅 Ngày hóa đơn:</label>
+                <input type="date" id="invoiceDate" style="flex:1; min-width:140px; padding:11px 12px; border:1.5px solid #cbd5e1; border-radius:16px; font-size:14px; background:#fff; font-weight:500;">
+            </div>
             <div class="customer-list-info" id="customerCountInfo">📒 Đã lưu 10 khách hàng (8 khách có bảng giá sỉ riêng).</div>
 
             <div class="old-debt-row">
@@ -2813,6 +2817,8 @@ async function loadData() {
     const toInp = document.getElementById("revenueToDate");
     if (fromInp && !fromInp.value) fromInp.value = firstOfMonthStr;
     if (toInp && !toInp.value) toInp.value = todayStr;
+    const invDateInp = document.getElementById("invoiceDate");
+    if (invDateInp && !invDateInp.value) invDateInp.value = todayStr;
 
     document.getElementById("aiProviderSelect").value = AI_PREFERRED_PROVIDER;
     document.getElementById("geminiModelSelect").value = GEMINI_MODEL;
@@ -3078,7 +3084,16 @@ function generateInvoice() {
     let paid = calcTotalPaidToday();
     let remaining = calcTotalDebtAfter();
     let totalOwe = oldDebt + merch;
-    let txt = `THANH THƯ FOOD - HÓA ĐƠN\n================================\nKhách: ${name}\nSĐT: ${phone || '---'}\nNgày: ${new Date().toLocaleString('vi-VN')}\n--------------------------------\n`;
+    const selDate = document.getElementById("invoiceDate")?.value || "";
+    let invoiceLabel = new Date().toLocaleString('vi-VN');
+    if (selDate) {
+        const pts = selDate.split("-").map(Number);
+        if (pts.length === 3 && !isNaN(pts[0]) && !isNaN(pts[1]) && !isNaN(pts[2])) {
+            const ld = new Date(pts[0], pts[1] - 1, pts[2], 12, 0, 0);
+            if (!isNaN(ld.getTime())) invoiceLabel = ld.toLocaleString('vi-VN');
+        }
+    }
+    let txt = `THANH THƯ FOOD - HÓA ĐƠN\n================================\nKhách: ${name}\nSĐT: ${phone || '---'}\nNgày: ${invoiceLabel}\n--------------------------------\n`;
     txt += `Nợ cũ: ${formatNumber(oldDebt)} ₫\n`;
     txt += `TIỀN HÀNG HÔM NAY:\n`;
     orderRows.forEach((r, i) => {
@@ -3114,11 +3129,28 @@ function exportInvoice() {
     }
 
     const now = new Date();
+    // Hướng B: dùng "Ngày hóa đơn" đã chọn (mặc định hôm nay) để bổ sung đơn bị sót hôm trước
+    const selInvoiceDate = document.getElementById("invoiceDate")?.value || "";
+    let txIsoDate, txDisplayDate;
+    if (selInvoiceDate) {
+        const parts = selInvoiceDate.split("-").map(Number);
+        if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+            const localDate = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0); // 12h trưa để tránh lệch timezone
+            if (!isNaN(localDate.getTime())) {
+                txIsoDate = localDate.toISOString();
+                txDisplayDate = localDate.toLocaleString('vi-VN');
+            }
+        }
+    }
+    if (!txIsoDate) {
+        txIsoDate = now.toISOString();
+        txDisplayDate = now.toLocaleString('vi-VN');
+    }
     const newTx = {
         id: Date.now(),
-        isoDate: now.toISOString(),
+        isoDate: txIsoDate,
         updatedAt: now.toISOString(),
-        date: now.toLocaleString('vi-VN'),
+        date: txDisplayDate,
         customer: name,
         customerKey: getCustomerStorageKey(name),
         phone,
@@ -3140,6 +3172,10 @@ function exportInvoice() {
     if (DRIVE_AUTO_SYNC && DRIVE_WEBHOOK_URL) {
         pushDataToGoogleDrive(true);
     }
+
+    // Reset ngày hóa đơn về hôm nay sau khi lưu, để không nhầm sang lần sau
+    const invResetInp = document.getElementById("invoiceDate");
+    if (invResetInp) invResetInp.value = toLocalDateInputValue(new Date());
 
     document.getElementById("modalTitle").innerText = "📋 XUẤT HÓA ĐƠN";
     document.getElementById("exportTextarea").value = generateInvoice();
@@ -3236,8 +3272,22 @@ document.getElementById("resetCatalogDefaultBtn").onclick = resetCatalogToDefaul
 
 document.querySelectorAll('.price-btn').forEach(btn => btn.onclick = () => setPriceType(btn.dataset.type));
 document.getElementById("exportBtn").onclick = exportInvoice;
-document.getElementById("resetBtn").onclick = () => { pendingDeleteAction = "reset"; document.getElementById("passwordModal").style.display = "flex"; };
-document.getElementById("clearHistoryBtn").onclick = () => { pendingDeleteAction = "history"; document.getElementById("passwordModal").style.display = "flex"; };
+document.getElementById("resetBtn").onclick = () => {
+    pendingDeleteAction = "reset";
+    document.getElementById("passwordInput").value = "";
+    document.getElementById("passwordModalTitle").innerText = "🔄 XÓA ĐƠN HÀNG HÔM NAY";
+    const warn = document.querySelector("#passwordModal .warning-text");
+    if (warn) warn.innerText = "⚠️ Xóa toàn bộ mặt hàng & nợ cũ của đơn hôm nay? Nhập mật khẩu để xác nhận.";
+    document.getElementById("passwordModal").style.display = "flex";
+};
+document.getElementById("clearHistoryBtn").onclick = () => {
+    pendingDeleteAction = "history";
+    document.getElementById("passwordInput").value = "";
+    document.getElementById("passwordModalTitle").innerText = "🗑 XÓA TOÀN BỘ LỊCH SỬ GIAO DỊCH";
+    const warn2 = document.querySelector("#passwordModal .warning-text");
+    if (warn2) warn2.innerText = "⚠️ Hành động này sẽ XÓA VĨNH VIỄN toàn bộ lịch sử giao dịch! Nhập mật khẩu để xác nhận.";
+    document.getElementById("passwordModal").style.display = "flex";
+};
 document.getElementById("undoLastBtn").onclick = undoLastTransaction;
 document.getElementById("exportDailyBtn").onclick = () => { document.getElementById("modalTitle").innerText = "📊 BÁO CÁO NGÀY"; document.getElementById("exportTextarea").value = generateDailyReport(); document.getElementById("exportModal").style.display = "flex"; };
 document.getElementById("saveCustomerBtn").onclick = saveCurrentCustomer;
@@ -3333,12 +3383,13 @@ document.getElementById("customerSelect").onchange = function () {
 };
 document.getElementById("closeModalBtn").onclick = () => document.getElementById("exportModal").style.display = "none";
 document.getElementById("copyExportBtn").onclick = () => { document.getElementById("exportTextarea").select(); document.execCommand('copy'); alert("✅ Đã copy!"); };
-document.getElementById("cancelPasswordBtn").onclick = () => document.getElementById("passwordModal").style.display = "none";
+document.getElementById("cancelPasswordBtn").onclick = () => { document.getElementById("passwordModal").style.display = "none"; document.getElementById("passwordInput").value = ""; pendingDeleteAction = null; };
 document.getElementById("cancelConfirmBtn").onclick = () => { document.getElementById("confirmModal").style.display = "none"; pendingDeleteTransId = null; };
 document.getElementById("confirmDeleteBtn").onclick = () => { if (pendingDeleteTransId) deleteTransactionById(pendingDeleteTransId); document.getElementById("confirmModal").style.display = "none"; pendingDeleteTransId = null; };
 document.getElementById("confirmPasswordBtn").onclick = () => {
     if (document.getElementById("passwordInput").value === "1234") {
         document.getElementById("passwordModal").style.display = "none";
+        document.getElementById("passwordInput").value = "";
         if (pendingDeleteAction === "reset") {
             orderRows = [{ productId: MASTER_PRODUCTS[0]?.id ?? 0, quantity: 0, paidAmount: 0 }];
             oldDebt = 0;
@@ -3356,7 +3407,10 @@ document.getElementById("confirmPasswordBtn").onclick = () => {
             alert("Đã xóa lịch sử!");
         }
         pendingDeleteAction = null;
-    } else alert("Sai mật khẩu!");
+    } else {
+        document.getElementById("passwordInput").value = "";
+        alert("Sai mật khẩu!");
+    }
 };
 </script>
 
