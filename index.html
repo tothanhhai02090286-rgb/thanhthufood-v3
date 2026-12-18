@@ -561,6 +561,22 @@
         @media (max-width: 700px) {
             .chat-panel { width: calc(100vw - 24px); right: 12px; left: 12px; }
         }
+        .chat-config-modal {
+            position: fixed; inset: 0; background: rgba(15,23,42,.45);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 1100; padding: 16px;
+        }
+        .chat-config-content {
+            background: #fff; border-radius: 20px; padding: 20px;
+            width: 100%; max-width: 380px; box-shadow: 0 8px 32px rgba(0,0,0,.3);
+        }
+        .chat-config-content h3 { margin-bottom: 14px; color: #0f172a; }
+        .chat-config-content label { font-weight: 700; font-size: 13px; color: #334155; display: block; }
+        .chat-config-content select, .chat-config-content input {
+            width: 100%; padding: 10px; border-radius: 12px; border: 1.5px solid #cbd5e1;
+            margin: 4px 0 12px; font-size: 13.5px; font-weight: 500; background: #fff;
+        }
+        .chat-config-content select:focus, .chat-config-content input:focus { border-color: #2563eb; outline: none; }
     </style>
 </head>
 <body>
@@ -941,6 +957,7 @@
 <div class="chat-panel" id="chatPanel" style="display:none;">
     <div class="chat-header">
         <span>🤖 Trợ lý Thanh Thư Food</span>
+        <button type="button" class="chat-close" id="chatConfigBtn" title="Cấu hình AI" style="font-size:17px;">⚙️</button>
         <button type="button" class="chat-close" id="chatCloseBtn" aria-label="Đóng chat">✕</button>
     </div>
     <div class="chat-messages" id="chatMessages"></div>
@@ -954,6 +971,27 @@
         <input type="text" class="chat-input" id="chatInput" placeholder="Hỏi mình bất cứ điều gì...">
         <button type="button" class="chat-mic" id="chatMicBtn" title="Ra lệnh bằng giọng nói">🎤</button>
         <button type="button" class="chat-send" id="chatSendBtn">Gửi</button>
+    </div>
+</div>
+
+<!-- ⚙️ Cấu hình AI & Chatbot -->
+<div class="chat-config-modal" id="chatConfigModal" style="display:none;">
+    <div class="chat-config-content">
+        <h3>⚙️ Cấu hình AI &amp; Chatbot</h3>
+        <label>Nhà cung cấp AI:</label>
+        <select id="chatConfigProvider">
+            <option value="freellmapi">FreeLLMAPI (miễn phí)</option>
+            <option value="gemini">Google Gemini</option>
+        </select>
+        <label>FreeLLMAPI API Key (miễn phí):</label>
+        <input type="password" id="chatConfigFreeKey" placeholder="Dán FreeLLMAPI Key vào đây">
+        <label>Gemini API Key:</label>
+        <input type="password" id="chatConfigGeminiKey" placeholder="Dán Gemini API Key vào đây">
+        <div style="display:flex; gap:8px; margin-top:6px;">
+            <button type="button" id="chatConfigSaveBtn" style="flex:1; background:#10b981; color:#fff; border:none; border-radius:12px; padding:10px; font-weight:700; cursor:pointer;">💾 Lưu</button>
+            <button type="button" id="chatConfigCloseBtn" style="flex:1; background:#e2e8f0; color:#0f172a; border:none; border-radius:12px; padding:10px; font-weight:700; cursor:pointer;">Đóng</button>
+        </div>
+        <div id="chatConfigStatus" style="margin-top:8px; font-size:12.5px; color:#475569;"></div>
     </div>
 </div>
 
@@ -3779,6 +3817,43 @@ function chatStartVoice() {
 function chatToggleVoice() {
     if (activeChatSpeechRec) chatStopVoice(); else chatStartVoice();
 }
+// ⚙️ Cấu hình AI cho chatbot
+function openChatConfig() {
+    const provSel = document.getElementById("chatConfigProvider");
+    const freeInp = document.getElementById("chatConfigFreeKey");
+    const gemInp = document.getElementById("chatConfigGeminiKey");
+    if (provSel) provSel.value = AI_PREFERRED_PROVIDER || "freellmapi";
+    const fk = (document.getElementById("freeApiKeyInput")?.value.trim()) || FREE_LLM_API_KEY;
+    const gk = (document.getElementById("apiKeyInput")?.value.trim()) || GEMINI_API_KEY;
+    if (freeInp) freeInp.placeholder = fk ? "✅ Đã lưu FreeLLMAPI Key" : "Dán FreeLLMAPI Key vào đây";
+    if (gemInp) gemInp.placeholder = gk ? "✅ Đã lưu Gemini API Key" : "Dán Gemini API Key vào đây";
+    const st = document.getElementById("chatConfigStatus");
+    if (st) st.innerText = "";
+    const m = document.getElementById("chatConfigModal");
+    if (m) m.style.display = "flex";
+}
+function closeChatConfig() {
+    const m = document.getElementById("chatConfigModal");
+    if (m) m.style.display = "none";
+}
+function saveChatConfig() {
+    const prov = document.getElementById("chatConfigProvider").value;
+    const fk = document.getElementById("chatConfigFreeKey").value.trim();
+    const gk = document.getElementById("chatConfigGeminiKey").value.trim();
+    AI_PREFERRED_PROVIDER = prov;
+    if (fk) { FREE_LLM_API_KEY = fk; document.getElementById("chatConfigFreeKey").value = ""; }
+    if (gk) { GEMINI_API_KEY = gk; document.getElementById("chatConfigGeminiKey").value = ""; }
+    // Đồng bộ với phần cấu hình AI cũ (aiModal) nếu tồn tại
+    const ap = document.getElementById("aiProviderSelect"); if (ap) ap.value = prov;
+    const fi = document.getElementById("freeApiKeyInput");
+    if (fi) { if (fk) fi.value = ""; fi.placeholder = FREE_LLM_API_KEY ? "✅ Đã lưu FreeLLMAPI Key" : "Chưa có key"; }
+    const gi = document.getElementById("apiKeyInput");
+    if (gi) { if (gk) gi.value = ""; gi.placeholder = GEMINI_API_KEY ? "✅ Đã lưu Gemini API Key" : "Chưa có key"; }
+    saveData();
+    const st = document.getElementById("chatConfigStatus");
+    if (st) st.innerText = "✅ Đã lưu cấu hình AI!";
+    chatAddMsg("✅ Đã lưu cấu hình AI. Bạn có thể chat hoặc dùng giọng nói ngay bây giờ!", "bot");
+}
 // Nối sự kiện chatbot
 (function initChat() {
     const fab = document.getElementById("chatFabBtn");
@@ -3795,6 +3870,12 @@ function chatToggleVoice() {
     if (sendBtn) sendBtn.onclick = chatSend;
     const micBtn = document.getElementById("chatMicBtn");
     if (micBtn) micBtn.onclick = chatToggleVoice;
+    const cfgBtn = document.getElementById("chatConfigBtn");
+    if (cfgBtn) cfgBtn.onclick = openChatConfig;
+    const cfgClose = document.getElementById("chatConfigCloseBtn");
+    if (cfgClose) cfgClose.onclick = closeChatConfig;
+    const cfgSave = document.getElementById("chatConfigSaveBtn");
+    if (cfgSave) cfgSave.onclick = saveChatConfig;
     const inputEl = document.getElementById("chatInput");
     if (inputEl) inputEl.addEventListener("keydown", function (e) { if (e.key === "Enter") chatSend(); });
     document.querySelectorAll("#chatQuick .chat-chip").forEach(function (ch) {
