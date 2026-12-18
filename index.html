@@ -499,6 +499,58 @@
             body { padding: 12px; }
             .qty-input, .price-custom, .paid-input { width: 85px; }
         }
+
+        /* ===== CHATBOT AI ===== */
+        .chat-fab {
+            position: fixed; bottom: 20px; right: 18px;
+            width: 58px; height: 58px; border-radius: 50%;
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: #fff; border: none; font-size: 26px; cursor: pointer;
+            box-shadow: 0 4px 16px rgba(0,0,0,.32);
+            z-index: 1000; display: flex; align-items: center; justify-content: center;
+        }
+        .chat-panel {
+            position: fixed; bottom: 88px; right: 18px;
+            width: 360px; max-width: calc(100vw - 36px);
+            height: 520px; max-height: calc(100vh - 120px);
+            background: #fff; border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,.28);
+            display: flex; flex-direction: column; overflow: hidden;
+            z-index: 1001;
+        }
+        .chat-header {
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: #fff; padding: 14px 16px;
+            display: flex; align-items: center; gap: 10px;
+            font-weight: 800; font-size: 15px;
+        }
+        .chat-close { margin-left: auto; background: none; border: none; color: #fff; font-size: 20px; cursor: pointer; line-height: 1; }
+        .chat-messages {
+            flex: 1; overflow-y: auto; padding: 14px;
+            background: #f1f5f9;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .chat-msg { max-width: 86%; padding: 10px 13px; border-radius: 16px; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+        .chat-msg.bot { background: #fff; align-self: flex-start; border-bottom-left-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+        .chat-msg.user { background: #2563eb; color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+        .chat-typing { color: #64748b; font-style: italic; font-size: 12.5px; }
+        .chat-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+        .chat-chip { background: #e2e8f0; border: none; border-radius: 40px; padding: 6px 11px; font-size: 12px; cursor: pointer; color: #0f172a; }
+        .chat-chip:hover { background: #cbd5e1; }
+        .chat-inputbar { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #e2e8f0; background: #fff; }
+        .chat-input { flex: 1; border: 1.5px solid #cbd5e1; border-radius: 40px; padding: 10px 14px; font-size: 13.5px; outline: none; }
+        .chat-input:focus { border-color: #2563eb; }
+        .chat-send { background: #2563eb; color: #fff; border: none; border-radius: 40px; padding: 10px 18px; font-weight: 700; cursor: pointer; font-size: 13.5px; }
+        .chat-send:disabled { opacity: .5; cursor: default; }
+        .chat-proposal { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 14px; padding: 10px 12px; font-size: 13px; }
+        .chat-proposal .proposal-title { font-weight: 800; margin-bottom: 6px; color: #1e3a8a; }
+        .chat-proposal .proposal-row { display: flex; justify-content: space-between; padding: 2px 0; }
+        .chat-proposal .proposal-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .chat-btn-apply { flex: 1; background: #16a34a; color: #fff; border: none; border-radius: 10px; padding: 8px; font-weight: 700; cursor: pointer; font-size: 12.5px; }
+        .chat-btn-discard { flex: 1; background: #e2e8f0; color: #0f172a; border: none; border-radius: 10px; padding: 8px; font-weight: 700; cursor: pointer; font-size: 12.5px; }
+        @media (max-width: 700px) {
+            .chat-panel { width: calc(100vw - 24px); right: 12px; left: 12px; }
+        }
     </style>
 </head>
 <body>
@@ -871,6 +923,26 @@
         </div>
         <div id="historyList" style="max-height: 350px; overflow-y: auto;"></div>
         <button type="button" class="btn btn-info" id="clearHistoryBtn" style="margin-top:12px;">🗑 Xóa toàn bộ lịch sử</button>
+    </div>
+</div>
+
+<!-- 🤖 Chatbot AI -->
+<button type="button" class="chat-fab" id="chatFabBtn" title="Trợ lý AI">🤖</button>
+<div class="chat-panel" id="chatPanel" style="display:none;">
+    <div class="chat-header">
+        <span>🤖 Trợ lý Thanh Thư Food</span>
+        <button type="button" class="chat-close" id="chatCloseBtn" aria-label="Đóng chat">✕</button>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-quick" id="chatQuick">
+        <button class="chat-chip" data-q="Ba chỉ giá bao nhiêu?">💰 Giá</button>
+        <button class="chat-chip" data-q="Khách nào đang nợ nhiều nhất?">📊 Khách nợ</button>
+        <button class="chat-chip" data-q="Doanh thu hôm nay?">📈 Doanh thu</button>
+        <button class="chat-chip" data-q="Ghi đơn">📝 Ghi đơn</button>
+    </div>
+    <div class="chat-inputbar">
+        <input type="text" class="chat-input" id="chatInput" placeholder="Hỏi mình bất cứ điều gì...">
+        <button type="button" class="chat-send" id="chatSendBtn">Gửi</button>
     </div>
 </div>
 
@@ -3412,6 +3484,202 @@ document.getElementById("confirmPasswordBtn").onclick = () => {
         alert("Sai mật khẩu!");
     }
 };
+
+// ========== 🤖 CHATBOT AI ==========
+function chatAddMsg(text, role) {
+    const msgs = document.getElementById("chatMessages");
+    if (!msgs) return;
+    const div = document.createElement("div");
+    div.className = "chat-msg " + role;
+    div.textContent = text;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+}
+function chatSetTyping(on) {
+    const container = document.getElementById("chatMessages");
+    if (!container) return;
+    let el = document.getElementById("chatTyping");
+    if (on) {
+        if (!el) {
+            el = document.createElement("div");
+            el.id = "chatTyping";
+            el.className = "chat-msg bot chat-typing";
+            el.textContent = "⏳ đang suy nghĩ...";
+            container.appendChild(el);
+        }
+        container.scrollTop = container.scrollHeight;
+    } else {
+        if (el) el.remove();
+    }
+}
+function chatBuildSystemPrompt() {
+    const catLines = MASTER_PRODUCTS.slice(0, 60).map(p => `${p.id}: ${p.name} (lẻ ${p.priceLe}/sỉ ${p.priceSi})`).join("\n");
+    const custLines = customerList.slice(0, 80).map(c => {
+        const prices = c.prices && Object.keys(c.prices).length ? " - giá riêng: " + JSON.stringify(c.prices) : "";
+        return `${c.name}${c.phone ? " (sđt " + c.phone + ")" : ""}${prices}`;
+    }).join("\n");
+    const recentTx = transactionHistory.slice(0, 8).map(t =>
+        `[${t.date}] ${t.customer}: hàng ${t.totalMerch}đ, đưa ${t.paidAmount}đ, nợ còn ${t.debtAfter}đ`
+    ).join("\n");
+    return `Bạn là "Trợ lý Thanh Thư Food", một chatbot AI cho cửa hàng thực phẩm.
+Người dùng là chủ cửa hàng. Trả lời bằng tiếng Việt, ngắn gọn, thân thiện.
+
+DỮ LIỆU HIỆN TẠI:
+DANH MỤC SẢN PHẨM (id: tên - lẻ/sỉ):
+${catLines}
+
+KHÁCH HÀNG:
+${custLines}
+
+LỊCH SỬ GIAO DỊCH GẦN ĐÂY:
+${recentTx || "(chưa có)"}
+
+NỢ CŨ ĐẦU KỲ: ${oldDebt}đ
+KIỂU GIÁ: ${currentPriceType}
+
+NHIỆM VỤ:
+- Nếu người dùng muốn GHI ĐƠN (ví dụ "ghi đơn cho anh Bộ Đội 2kg thịt đùi"): trả về action loại fill_order, items dùng id sản phẩm ở danh mục trên, số lượng dạng số kg. Nếu khách nằm trong danh sách, điền customer đúng tên.
+- Nếu chỉ hỏi (giá cả, nợ khách, doanh thu, phân tích...): trả reply, action = null.
+- TUYỆT ĐỐI KHÔNG được tự ý sửa/xóa/ xuất dữ liệu; chỉ đề xuất.
+
+Trả về DUY NHẤT một đối tượng JSON có dạng:
+{"reply": "...câu trả lời...", "action": null | {"type":"fill_order","customer":"tên khách","items":[{"id":0,"qty":2}],"date":"YYYY-MM-DD"}}`;
+}
+async function chatCallLLM(userText) {
+    const system = chatBuildSystemPrompt();
+    const pref = document.getElementById("aiProviderSelect").value || AI_PREFERRED_PROVIDER;
+    const providers = pref === "gemini" ? ["gemini", "freellmapi"] : ["freellmapi", "gemini"];
+    let lastErr = null;
+    for (const prov of providers) {
+        try {
+            if (prov === "freellmapi") {
+                return await callFreeLLMAPI([
+                    { role: "system", content: system },
+                    { role: "user", content: userText }
+                ]);
+            } else {
+                return await callGeminiDirect([{ text: system + "\n\nNgười dùng: " + userText }]);
+            }
+        } catch (e) { lastErr = e; console.warn("chat provider", prov, "fail:", e.message); }
+    }
+    throw lastErr || new Error("Không kết nối được AI");
+}
+function chatRenderReply(parsed) {
+    const reply = (parsed && parsed.reply) || "(không có phản hồi)";
+    chatAddMsg(reply, "bot");
+    const action = parsed && parsed.action;
+    if (action && action.type === "fill_order" && Array.isArray(action.items) && action.items.length) {
+        chatAppendProposal(action);
+    }
+}
+function chatAppendProposal(action) {
+    const msgs = document.getElementById("chatMessages");
+    if (!msgs) return;
+    const div = document.createElement("div");
+    div.className = "chat-msg bot";
+    const itemsHtml = action.items.map(it => {
+        const p = MASTER_PRODUCTS.find(x => x.id === parseInt(it.id, 10));
+        const name = p ? p.name : (it.name || "SP " + it.id);
+        const qty = formatDecimal(parseFloat(it.qty) || 0);
+        return `<div class="proposal-row"><span>${name}</span><span><b>${qty} kg</b></span></div>`;
+    }).join("");
+    div.innerHTML = `<div class="chat-proposal">
+        <div class="proposal-title">📝 Đề xuất đơn hàng</div>
+        <div>Khách: <b>${(action.customer || "Khách lẻ")}</b></div>
+        ${action.date ? `<div>Ngày: <b>${action.date}</b></div>` : ""}
+        ${itemsHtml}
+        <div class="proposal-actions">
+            <button type="button" class="chat-btn-apply" data-action="apply">✅ Áp dụng vào bảng</button>
+            <button type="button" class="chat-btn-discard" data-action="discard">❌ Bỏ qua</button>
+        </div>
+    </div>`;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+    const applyBtn = div.querySelector('[data-action="apply"]');
+    const discardBtn = div.querySelector('[data-action="discard"]');
+    if (applyBtn) applyBtn.onclick = () => chatApplyProposal(action, div);
+    if (discardBtn) discardBtn.onclick = () => { if (div.parentNode) div.remove(); };
+}
+function chatApplyProposal(action, div) {
+    // Khách hàng
+    const custName = (action.customer || "").trim();
+    if (custName) {
+        document.getElementById("customerName").value = custName;
+        const idx = findCustomerIndexByName(custName);
+        if (idx >= 0) {
+            document.getElementById("customerPhone").value = customerList[idx].phone || "";
+            try { applyCustomerPriceSheet(custName); } catch (e) {}
+            updateCustomerDropdown(idx);
+        }
+    }
+    // Ngày
+    if (action.date) {
+        const inp = document.getElementById("invoiceDate");
+        if (inp) inp.value = String(action.date).slice(0, 10);
+    }
+    // Mặt hàng
+    const rows = [];
+    action.items.forEach(it => {
+        const qty = parseFloat(it.qty) || 0;
+        let pid = parseInt(it.id, 10);
+        if (isNaN(pid) || !MASTER_PRODUCTS.some(p => p.id === pid)) {
+            const byName = it.name ? productNameToId[(it.name || "").toLowerCase().trim()] : undefined;
+            if (byName !== undefined) pid = byName; else return;
+        }
+        if (qty > 0) rows.push({ productId: pid, quantity: qty, paidAmount: 0 });
+    });
+    if (!rows.length) rows.push({ productId: MASTER_PRODUCTS[0]?.id ?? 0, quantity: 0, paidAmount: 0 });
+    orderRows = rows;
+    renderProductRows();
+    updateTotals();
+    saveData();
+    chatAddMsg("✅ Đã áp dụng đơn vào bảng hàng. Bạn kiểm tra lại rồi bấm **Xuất hóa đơn & Lưu** để hoàn tất nhé!", "bot");
+    if (div && div.parentNode) div.remove();
+}
+async function chatSend() {
+    const inputEl = document.getElementById("chatInput");
+    if (!inputEl) return;
+    const text = inputEl.value.trim();
+    if (!text) return;
+    const sendBtn = document.getElementById("chatSendBtn");
+    if (sendBtn) sendBtn.disabled = true;
+    inputEl.value = "";
+    chatAddMsg(text, "user");
+    chatSetTyping(true);
+    try {
+        const parsed = await chatCallLLM(text);
+        chatSetTyping(false);
+        chatRenderReply(parsed);
+    } catch (e) {
+        chatSetTyping(false);
+        const hasKey = (document.getElementById("freeApiKeyInput").value.trim() || FREE_LLM_API_KEY)
+            || (document.getElementById("apiKeyInput").value.trim() || GEMINI_API_KEY);
+        chatAddMsg(hasKey ? ("⚠️ Lỗi AI: " + e.message) : "⚠️ Chưa có API Key AI. Vào phần **Cấu hình AI** để nhập key (FreeLLMAPI hoặc Gemini) trước nhé!", "bot");
+    } finally {
+        if (sendBtn) sendBtn.disabled = false;
+    }
+}
+// Nối sự kiện chatbot
+(function initChat() {
+    const fab = document.getElementById("chatFabBtn");
+    const panel = document.getElementById("chatPanel");
+    if (!fab || !panel) return;
+    fab.onclick = function () {
+        const show = panel.style.display === "none" || panel.style.display === "";
+        panel.style.display = show ? "flex" : "none";
+        if (show) document.getElementById("chatInput").focus();
+    };
+    const close = document.getElementById("chatCloseBtn");
+    if (close) close.onclick = function () { panel.style.display = "none"; };
+    const sendBtn = document.getElementById("chatSendBtn");
+    if (sendBtn) sendBtn.onclick = chatSend;
+    const inputEl = document.getElementById("chatInput");
+    if (inputEl) inputEl.addEventListener("keydown", function (e) { if (e.key === "Enter") chatSend(); });
+    document.querySelectorAll("#chatQuick .chat-chip").forEach(function (ch) {
+        ch.onclick = function () { var i = document.getElementById("chatInput"); if (i) i.value = ch.dataset.q; chatSend(); };
+    });
+    chatAddMsg("Chào bạn! 👋 Mình là trợ lý AI của cửa hàng. Mình giúp được: hỏi giá, xem nợ khách, doanh thu, gợi ý đơn sót, và ghi đơn giúp bạn. Thử hỏi mình nhé!", "bot");
+})();
 </script>
 
 
