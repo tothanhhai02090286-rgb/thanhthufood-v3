@@ -678,6 +678,7 @@
                         <select id="aiProviderSelect" class="api-input">
                             <option value="freellmapi">FreeLLMAPI (ưu tiên, fallback Gemini)</option>
                             <option value="gemini">Gemini trực tiếp</option>
+                            <option value="inceptionlabs">InceptionLabs</option>
                         </select>
                     </div>
                     <div>
@@ -708,6 +709,19 @@
                     <input type="text" id="freeModelInput" class="api-input" placeholder="vd: deepseek-chat, qwen-2.5-72b-instruct, gpt-4o-mini...">
                     <div style="font-size:11px; color:#475569; margin-top:2px;">
                         💡 Mẹo: Với giọng nói (text), chọn <b>Qwen 72B / DeepSeek / Llama 70B</b> rất chuẩn; với ảnh hóa đơn, nếu model đang chọn không hỗ trợ ảnh thì app tự chuyển sang model Vision/Gemini.
+                    </div>
+                </details>
+
+                <details style="margin-top:6px;">
+                    <summary style="cursor:pointer; font-weight:700; color:#7c3aed;">⚡ Cấu hình InceptionLabs (provider thứ 3)</summary>
+                    <label style="font-weight:700; display:block; margin-top:6px;">InceptionLabs Base URL:</label>
+                    <input type="text" id="inceptionBaseUrlInput" class="api-input" placeholder="https://api.inceptionlabs.ai/v1">
+                    <label style="font-weight:700;">InceptionLabs API Key:</label>
+                    <input type="password" id="inceptionApiKeyInput" class="api-input" placeholder="Dán InceptionLabs API Key vào đây">
+                    <label style="font-weight:700;">Model InceptionLabs:</label>
+                    <input type="text" id="inceptionModelInput" class="api-input" placeholder="mercury-3">
+                    <div style="font-size:11px; color:#475569; margin-top:2px;">
+                        💡 InceptionLabs hỗ trợ chữ (text) — dùng cho chat/bóc tách đơn. Với ảnh/ghi âm sẽ tự chuyển sang Gemini.
                     </div>
                 </details>
 
@@ -982,11 +996,14 @@
         <select id="chatConfigProvider">
             <option value="freellmapi">FreeLLMAPI (miễn phí)</option>
             <option value="gemini">Google Gemini</option>
+            <option value="inceptionlabs">InceptionLabs</option>
         </select>
         <label>FreeLLMAPI API Key (miễn phí):</label>
         <input type="password" id="chatConfigFreeKey" placeholder="Dán FreeLLMAPI Key vào đây">
         <label>Gemini API Key:</label>
         <input type="password" id="chatConfigGeminiKey" placeholder="Dán Gemini API Key vào đây">
+        <label>InceptionLabs API Key:</label>
+        <input type="password" id="chatConfigInceptionKey" placeholder="Dán InceptionLabs API Key vào đây">
         <div style="display:flex; gap:8px; margin-top:6px;">
             <button type="button" id="chatConfigSaveBtn" style="flex:1; background:#10b981; color:#fff; border:none; border-radius:12px; padding:10px; font-weight:700; cursor:pointer;">💾 Lưu</button>
             <button type="button" id="chatConfigCloseBtn" style="flex:1; background:#e2e8f0; color:#0f172a; border:none; border-radius:12px; padding:10px; font-weight:700; cursor:pointer;">Đóng</button>
@@ -1173,6 +1190,9 @@ const K_AI_FREE_KEY = "aiFreeKey";
 const K_AI_FREE_MODEL = "aiFreeModel";
 const K_AI_FREE_MODELS_CACHE = "aiFreeModelsCache";
 const K_AI_PROVIDER = "aiProvider";
+const K_AI_INCEPTION_URL = "aiInceptionUrl";
+const K_AI_INCEPTION_KEY = "aiInceptionKey";
+const K_AI_INCEPTION_MODEL = "aiInceptionModel";
 const K_SETTINGS = "settings";
 
 // === Migration từ localStorage (chỉ chạy 1 lần khi lên v3) ===
@@ -2105,6 +2125,10 @@ let FREE_LLM_MODEL = "gpt-4o-mini";
 let FREE_LLM_CACHED_MODELS = [];
 let AI_PREFERRED_PROVIDER = "freellmapi";
 
+let INCEPTION_BASE_URL = "https://api.inceptionlabs.ai/v1";
+let INCEPTION_API_KEY = "";
+let INCEPTION_MODEL = "mercury-3";
+
 let aiDraftResult = {
     customerName: "",
     oldDebt: null,
@@ -2125,6 +2149,12 @@ function getActiveFreeLLMModel() {
     const selected = (document.getElementById("freeModelSelect")?.value || "").trim();
     if (selected) return selected;
     return FREE_LLM_MODEL || "gpt-4o-mini";
+}
+
+function getActiveInceptionModel() {
+    const typed = (document.getElementById("inceptionModelInput")?.value || "").trim();
+    if (typed) return typed;
+    return INCEPTION_MODEL || "mercury-3";
 }
 
 function scoreFreeModel(id) {
@@ -2167,10 +2197,11 @@ function populateFreeModelDropdown(models, selectedModel) {
 }
 
 function updateModelBadge() {
-    document.getElementById("modelBadge").innerText =
-        AI_PREFERRED_PROVIDER === "gemini"
-            ? `${GEMINI_MODEL}`
-            : `FreeLLMAPI (${getActiveFreeLLMModel()})`;
+    let label;
+    if (AI_PREFERRED_PROVIDER === "gemini") label = `${GEMINI_MODEL}`;
+    else if (AI_PREFERRED_PROVIDER === "inceptionlabs") label = `InceptionLabs (${getActiveInceptionModel()})`;
+    else label = `FreeLLMAPI (${getActiveFreeLLMModel()})`;
+    document.getElementById("modelBadge").innerText = label;
 }
 
 function saveApiKey() {
@@ -2202,6 +2233,22 @@ function saveApiKey() {
         FREE_LLM_MODEL = fModel;
         document.getElementById("freeModelInput").value = fModel;
         populateFreeModelDropdown(FREE_LLM_CACHED_MODELS, fModel);
+    }
+
+    const iUrl = normalizeBaseUrl(document.getElementById("inceptionBaseUrlInput").value);
+    const iKey = document.getElementById("inceptionApiKeyInput").value.trim();
+    const iModel = getActiveInceptionModel();
+
+    INCEPTION_BASE_URL = iUrl;
+    document.getElementById("inceptionBaseUrlInput").value = INCEPTION_BASE_URL;
+    if (iKey) {
+        INCEPTION_API_KEY = iKey;
+        document.getElementById("inceptionApiKeyInput").value = "";
+        document.getElementById("inceptionApiKeyInput").placeholder = "✅ Đã lưu InceptionLabs Key";
+    }
+    if (iModel) {
+        INCEPTION_MODEL = iModel;
+        document.getElementById("inceptionModelInput").value = iModel;
     }
 
     updateModelBadge();
@@ -2300,6 +2347,31 @@ async function callFreeLLMAPI(messages, overrideModel = null) {
     return extractJsonObject(content);
 }
 
+async function callInceptionLabs(messages, overrideModel = null) {
+    const baseUrl = normalizeBaseUrl(document.getElementById("inceptionBaseUrlInput").value || INCEPTION_BASE_URL);
+    const apiKey = (document.getElementById("inceptionApiKeyInput").value.trim() || INCEPTION_API_KEY);
+    if (!apiKey) throw new Error("Chưa có InceptionLabs API Key");
+    const model = overrideModel || getActiveInceptionModel();
+
+    const headers = { "Content-Type": "application/json" };
+    if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
+
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ model, temperature: 0.1, messages })
+    });
+
+    if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`InceptionLabs (${model}) lỗi ${res.status}: ${errText.slice(0, 150)}`);
+    }
+    const data = await res.json();
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) throw new Error("InceptionLabs không trả về nội dung");
+    return extractJsonObject(content);
+}
+
 async function callGeminiDirect(parts) {
     const apiKey = document.getElementById("apiKeyInput").value.trim() || GEMINI_API_KEY;
     if (!apiKey) throw new Error("Chưa có Gemini API Key");
@@ -2330,9 +2402,15 @@ async function callGeminiDirect(parts) {
     return extractJsonObject(text);
 }
 
+function providerOrder(pref) {
+    if (pref === "gemini") return ["gemini", "freellmapi", "inceptionlabs"];
+    if (pref === "inceptionlabs") return ["inceptionlabs", "freellmapi", "gemini"];
+    return ["freellmapi", "gemini", "inceptionlabs"];
+}
+
 async function runOrderAI({ promptText, imageBase64 = null, imageMime = "", audioBase64 = null, audioMime = "" }) {
     const pref = document.getElementById("aiProviderSelect").value || AI_PREFERRED_PROVIDER;
-    const providers = pref === "freellmapi" ? ["freellmapi", "gemini"] : ["gemini", "freellmapi"];
+    const providers = providerOrder(pref);
     let lastError = null;
 
     for (const prov of providers) {
@@ -2357,6 +2435,12 @@ async function runOrderAI({ promptText, imageBase64 = null, imageMime = "", audi
                 }
                 const parsed = await callFreeLLMAPI([{ role: "user", content: userContent }], chosenModel);
                 return { parsed, usedProvider: `FreeLLMAPI (${chosenModel})` };
+            } else if (prov === "inceptionlabs") {
+                if (imageBase64 || audioBase64) {
+                    throw new Error("InceptionLabs chỉ hỗ trợ chữ, chuyển sang provider khác...");
+                }
+                const parsed = await callInceptionLabs([{ role: "user", content: promptText }]);
+                return { parsed, usedProvider: `InceptionLabs (${getActiveInceptionModel()})` };
             } else {
                 const parts = [{ text: promptText }];
                 if (imageBase64) {
@@ -2911,6 +2995,9 @@ async function loadData() {
             catch (e) { FREE_LLM_CACHED_MODELS = []; }
         }
         AI_PREFERRED_PROVIDER = (await idbGet(K_AI_PROVIDER)) || "freellmapi";
+        INCEPTION_BASE_URL = (await idbGet(K_AI_INCEPTION_URL)) || "https://api.inceptionlabs.ai/v1";
+        INCEPTION_API_KEY = (await idbGet(K_AI_INCEPTION_KEY)) || "";
+        INCEPTION_MODEL = (await idbGet(K_AI_INCEPTION_MODEL)) || "mercury-3";
     } catch (e) { console.warn("Lỗi tải dữ liệu v3:", e); }
 
     rebuildProductNameMap();
@@ -2961,6 +3048,11 @@ async function loadData() {
     if (GEMINI_API_KEY) {
         document.getElementById("apiKeyInput").placeholder = "✅ Đã lưu Gemini API Key";
     }
+    document.getElementById("inceptionBaseUrlInput").value = INCEPTION_BASE_URL;
+    document.getElementById("inceptionModelInput").value = INCEPTION_MODEL;
+    if (INCEPTION_API_KEY) {
+        document.getElementById("inceptionApiKeyInput").placeholder = "✅ Đã lưu InceptionLabs Key";
+    }
     updateModelBadge();
 }
 
@@ -2983,7 +3075,10 @@ async function saveData() {
             idbSet(K_AI_FREE_KEY, FREE_LLM_API_KEY),
             idbSet(K_AI_FREE_MODEL, FREE_LLM_MODEL),
             idbSet(K_AI_FREE_MODELS_CACHE, JSON.stringify(FREE_LLM_CACHED_MODELS)),
-            idbSet(K_AI_PROVIDER, AI_PREFERRED_PROVIDER)
+            idbSet(K_AI_PROVIDER, AI_PREFERRED_PROVIDER),
+            idbSet(K_AI_INCEPTION_URL, INCEPTION_BASE_URL),
+            idbSet(K_AI_INCEPTION_KEY, INCEPTION_API_KEY),
+            idbSet(K_AI_INCEPTION_MODEL, INCEPTION_MODEL)
         ]);
     } catch (e) { console.warn("Lỗi lưu dữ liệu v3:", e); }
 }
@@ -3655,12 +3750,17 @@ Trả về DUY NHẤT một đối tượng JSON có dạng:
 async function chatCallLLM(userText) {
     const system = chatBuildSystemPrompt();
     const pref = document.getElementById("aiProviderSelect").value || AI_PREFERRED_PROVIDER;
-    const providers = pref === "gemini" ? ["gemini", "freellmapi"] : ["freellmapi", "gemini"];
+    const providers = providerOrder(pref);
     let lastErr = null;
     for (const prov of providers) {
         try {
             if (prov === "freellmapi") {
                 return await callFreeLLMAPI([
+                    { role: "system", content: system },
+                    { role: "user", content: userText }
+                ]);
+            } else if (prov === "inceptionlabs") {
+                return await callInceptionLabs([
                     { role: "system", content: system },
                     { role: "user", content: userText }
                 ]);
@@ -3813,8 +3913,9 @@ async function chatSend() {
     } catch (e) {
         chatSetTyping(false);
         const hasKey = (document.getElementById("freeApiKeyInput").value.trim() || FREE_LLM_API_KEY)
-            || (document.getElementById("apiKeyInput").value.trim() || GEMINI_API_KEY);
-        chatAddMsg(hasKey ? ("⚠️ Lỗi AI: " + e.message) : "⚠️ Chưa có API Key AI. Vào phần **Cấu hình AI** để nhập key (FreeLLMAPI hoặc Gemini) trước nhé!", "bot");
+            || (document.getElementById("apiKeyInput").value.trim() || GEMINI_API_KEY)
+            || (document.getElementById("inceptionApiKeyInput").value.trim() || INCEPTION_API_KEY);
+        chatAddMsg(hasKey ? ("⚠️ Lỗi AI: " + e.message) : "⚠️ Chưa có API Key AI. Vào phần **Cấu hình AI** để nhập key (FreeLLMAPI / Gemini / InceptionLabs) trước nhé!", "bot");
     } finally {
         if (sendBtn) sendBtn.disabled = false;
     }
@@ -3885,11 +3986,14 @@ function openChatConfig() {
     const provSel = document.getElementById("chatConfigProvider");
     const freeInp = document.getElementById("chatConfigFreeKey");
     const gemInp = document.getElementById("chatConfigGeminiKey");
+    const inpInp = document.getElementById("chatConfigInceptionKey");
     if (provSel) provSel.value = AI_PREFERRED_PROVIDER || "freellmapi";
     const fk = (document.getElementById("freeApiKeyInput")?.value.trim()) || FREE_LLM_API_KEY;
     const gk = (document.getElementById("apiKeyInput")?.value.trim()) || GEMINI_API_KEY;
+    const ik = (document.getElementById("inceptionApiKeyInput")?.value.trim()) || INCEPTION_API_KEY;
     if (freeInp) freeInp.placeholder = fk ? "✅ Đã lưu FreeLLMAPI Key" : "Dán FreeLLMAPI Key vào đây";
     if (gemInp) gemInp.placeholder = gk ? "✅ Đã lưu Gemini API Key" : "Dán Gemini API Key vào đây";
+    if (inpInp) inpInp.placeholder = ik ? "✅ Đã lưu InceptionLabs Key" : "Dán InceptionLabs API Key vào đây";
     const st = document.getElementById("chatConfigStatus");
     if (st) st.innerText = "";
     const m = document.getElementById("chatConfigModal");
@@ -3903,15 +4007,19 @@ function saveChatConfig() {
     const prov = document.getElementById("chatConfigProvider").value;
     const fk = document.getElementById("chatConfigFreeKey").value.trim();
     const gk = document.getElementById("chatConfigGeminiKey").value.trim();
+    const ik = document.getElementById("chatConfigInceptionKey").value.trim();
     AI_PREFERRED_PROVIDER = prov;
     if (fk) { FREE_LLM_API_KEY = fk; document.getElementById("chatConfigFreeKey").value = ""; }
     if (gk) { GEMINI_API_KEY = gk; document.getElementById("chatConfigGeminiKey").value = ""; }
+    if (ik) { INCEPTION_API_KEY = ik; document.getElementById("chatConfigInceptionKey").value = ""; }
     // Đồng bộ với phần cấu hình AI cũ (aiModal) nếu tồn tại
     const ap = document.getElementById("aiProviderSelect"); if (ap) ap.value = prov;
     const fi = document.getElementById("freeApiKeyInput");
     if (fi) { if (fk) fi.value = ""; fi.placeholder = FREE_LLM_API_KEY ? "✅ Đã lưu FreeLLMAPI Key" : "Chưa có key"; }
     const gi = document.getElementById("apiKeyInput");
     if (gi) { if (gk) gi.value = ""; gi.placeholder = GEMINI_API_KEY ? "✅ Đã lưu Gemini API Key" : "Chưa có key"; }
+    const ii = document.getElementById("inceptionApiKeyInput");
+    if (ii) { if (ik) ii.value = ""; ii.placeholder = INCEPTION_API_KEY ? "✅ Đã lưu InceptionLabs Key" : "Chưa có key"; }
     saveData();
     const st = document.getElementById("chatConfigStatus");
     if (st) st.innerText = "✅ Đã lưu cấu hình AI!";
