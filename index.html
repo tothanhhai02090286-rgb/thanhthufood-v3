@@ -726,6 +726,11 @@
                 </details>
 
                 <button type="button" id="saveApiKeyBtn" style="margin-top: 8px; padding: 8px 16px; background: #10b981; color: white; border: none; border-radius: 12px; font-weight:700; cursor:pointer;">💾 Lưu cấu hình AI</button>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                    <button type="button" id="exportConfigBtn" style="flex:1; padding:8px 10px; background:#0f766e; color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer; font-size:12px;">📤 Xuất cấu hình JSON</button>
+                    <button type="button" id="importConfigBtn" style="flex:1; padding:8px 10px; background:#4f46e5; color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer; font-size:12px;">📥 Nhập cấu hình JSON</button>
+                    <input type="file" id="configFileInput" accept=".json,application/json" style="display:none;">
+                </div>
             </div>
 
             <!-- Khu vực nhập ẢNH -->
@@ -3562,6 +3567,71 @@ document.getElementById("closeAiBtn").onclick = () => { stopAudioRecording(); st
 document.getElementById("saveApiKeyBtn").onclick = saveApiKey;
 document.getElementById("fetchModelsBtn").onclick = fetchFreeLLMModels;
 document.getElementById("applyAiBtn").onclick = applyAIToTable;
+
+// ========== XUẤT / NHẬP CẤU HÌNH JSON ==========
+function collectConfigJson() {
+    return {
+        app: "ThanhThuFood",
+        version: "v3",
+        exportedAt: new Date().toISOString(),
+        driveWebhookUrl: (document.getElementById("driveWebhookUrlInput")?.value || "").trim(),
+        driveAutoSync: Boolean(document.getElementById("driveAutoSyncCheckbox")?.checked),
+        aiProvider: document.getElementById("aiProviderSelect")?.value || "freellmapi",
+        geminiModel: (document.getElementById("geminiModelSelect")?.value || ""),
+        geminiKey: (document.getElementById("apiKeyInput")?.value || "").trim(),
+        freeBaseUrl: (document.getElementById("freeBaseUrlInput")?.value || "").trim(),
+        freeKey: (document.getElementById("freeApiKeyInput")?.value || "").trim(),
+        freeModel: (document.getElementById("freeModelInput")?.value || "").trim(),
+        inceptionBaseUrl: (document.getElementById("inceptionBaseUrlInput")?.value || "").trim(),
+        inceptionKey: (document.getElementById("inceptionApiKeyInput")?.value || "").trim(),
+        inceptionModel: (document.getElementById("inceptionModelInput")?.value || "").trim()
+    };
+}
+function exportConfigJson() {
+    const blob = new Blob([JSON.stringify(collectConfigJson(), null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "thanhthu_config.json";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    alert("✅ Đã xuất file thanhthu_config.json!");
+}
+function applyConfigJson(cfg) {
+    if (!cfg || typeof cfg !== "object") return false;
+    if (cfg.driveWebhookUrl !== undefined) { const el = document.getElementById("driveWebhookUrlInput"); if (el) el.value = cfg.driveWebhookUrl; }
+    if (cfg.driveAutoSync !== undefined) { const el = document.getElementById("driveAutoSyncCheckbox"); if (el) el.checked = Boolean(cfg.driveAutoSync); }
+    if (cfg.aiProvider) { const el = document.getElementById("aiProviderSelect"); if (el) el.value = cfg.aiProvider; AI_PREFERRED_PROVIDER = cfg.aiProvider; }
+    if (cfg.geminiModel) { const el = document.getElementById("geminiModelSelect"); if (el) el.value = cfg.geminiModel; }
+    if (cfg.geminiKey) { const el = document.getElementById("apiKeyInput"); if (el) el.value = cfg.geminiKey; }
+    if (cfg.freeBaseUrl) { const el = document.getElementById("freeBaseUrlInput"); if (el) el.value = cfg.freeBaseUrl; }
+    if (cfg.freeKey) { const el = document.getElementById("freeApiKeyInput"); if (el) el.value = cfg.freeKey; }
+    if (cfg.freeModel) { const el = document.getElementById("freeModelInput"); if (el) el.value = cfg.freeModel; FREE_LLM_MODEL = cfg.freeModel; }
+    if (cfg.inceptionBaseUrl) { const el = document.getElementById("inceptionBaseUrlInput"); if (el) el.value = cfg.inceptionBaseUrl; }
+    if (cfg.inceptionKey) { const el = document.getElementById("inceptionApiKeyInput"); if (el) el.value = cfg.inceptionKey; }
+    if (cfg.inceptionModel) { const el = document.getElementById("inceptionModelInput"); if (el) el.value = cfg.inceptionModel; INCEPTION_MODEL = cfg.inceptionModel; }
+    if (typeof saveApiKey === "function") saveApiKey();
+    if (typeof saveDriveConfig === "function") saveDriveConfig();
+    if (typeof updateModelBadge === "function") updateModelBadge();
+    if (typeof loadData === "function") loadData();
+    return true;
+}
+function importConfigJson(file) {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        try {
+            const cfg = JSON.parse(ev.target.result || "{}");
+            if (applyConfigJson(cfg)) alert("✅ Đã nhập và áp dụng cấu hình từ file .json!");
+            else alert("⚠️ File JSON không hợp lệ.");
+        } catch (e) { alert("❌ Lỗi đọc file JSON: " + e.message); }
+    };
+    reader.readAsText(file, "utf-8");
+}
+document.getElementById("exportConfigBtn").onclick = exportConfigJson;
+document.getElementById("importConfigBtn").onclick = () => document.getElementById("configFileInput").click();
+document.getElementById("configFileInput").onchange = (e) => {
+    if (e.target.files && e.target.files[0]) importConfigJson(e.target.files[0]);
+};
 
 document.getElementById("freeModelSelect").onchange = function () {
     if (this.value) {
