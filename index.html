@@ -2417,6 +2417,7 @@ async function runOrderAI({ promptText, imageBase64 = null, imageMime = "", audi
     const pref = document.getElementById("aiProviderSelect").value || AI_PREFERRED_PROVIDER;
     const providers = providerOrder(pref);
     let lastError = null;
+    const providerErrors = [];
 
     for (const prov of providers) {
         try {
@@ -2459,10 +2460,12 @@ async function runOrderAI({ promptText, imageBase64 = null, imageMime = "", audi
             }
         } catch (err) {
             lastError = err;
+            const label = prov === "freellmapi" ? "FreeLLMAPI" : prov === "inceptionlabs" ? "InceptionLabs" : "Gemini";
+            providerErrors.push(`${label}: ${err.message}`);
             console.warn(`Provider ${prov} thất bại:`, err.message);
         }
     }
-    throw lastError || new Error("Không thể kết nối tới AI");
+    throw new Error("Lỗi các provider:\n" + providerErrors.join("\n") || "Không thể kết nối tới AI");
 }
 
 function resolveProductId(rawId, rawName) {
