@@ -665,10 +665,10 @@
         </div>
     </div>
 
-    <!-- Modal AI (Ảnh & Giọng nói & Cấu hình FreeLLMAPI / Gemini) -->
+    <!-- Modal AI (Ảnh & Giọng nói & Cấu hình Custom Provider / Gemini) -->
     <div class="ai-modal" id="aiModal" style="display: none;">
         <div class="ai-content">
-            <h3 id="aiModalTitle">🤖 TRỢ LÝ AI NHẬP LIỆU <span class="model-badge" id="modelBadge">FreeLLMAPI (mercury-3)</span></h3>
+            <h3 id="aiModalTitle">🤖 TRỢ LÝ AI NHẬP LIỆU <span class="model-badge" id="modelBadge">Gemini</span></h3>
 
             <div class="config-box">
                 <div style="font-weight: 800; margin-bottom: 6px; color: #0f172a;">⚙️ Nguồn AI &amp; Cấu hình</div>
@@ -676,7 +676,7 @@
                     <div>
                         <label style="font-weight:700;">Nhà cung cấp ưu tiên:</label>
                         <select id="aiProviderSelect" class="api-input">
-                            <option value="freellmapi">FreeLLMAPI (ưu tiên, fallback Gemini)</option>
+                            <option value="custom">Tự do (Custom OpenAI-compatible)</option>
                             <option value="gemini">Gemini trực tiếp</option>
                             <option value="inceptionlabs">InceptionLabs</option>
                         </select>
@@ -693,22 +693,24 @@
                 <input type="password" id="apiKeyInput" class="api-input" placeholder="✅ Đã lưu Gemini API Key">
 
                 <details open="" style="margin-top:6px;">
-                    <summary style="cursor:pointer; font-weight:700; color:#0284c7;">🌐 Cấu hình FreeLLMAPI (Chọn danh sách Model Free)</summary>
-                    <label style="font-weight:700; display:block; margin-top:6px;">FreeLLMAPI Base URL:</label>
-                    <input type="text" id="freeBaseUrlInput" class="api-input" placeholder="https://api.freellmapi.com/v1">
-                    <label style="font-weight:700;">FreeLLMAPI Key:</label>
-                    <input type="password" id="freeApiKeyInput" class="api-input" placeholder="✅ Đã lưu FreeLLMAPI Key">
+                    <summary style="cursor:pointer; font-weight:700; color:#0284c7;">🌐 Cấu hình Provider Tự do (OpenAI-compatible)</summary>
+                    <label style="font-weight:700; display:block; margin-top:6px;">Tên nhà cung cấp (hiển thị):</label>
+                    <input type="text" id="customNameInput" class="api-input" placeholder="vd: Groq, OpenRouter, MyServer...">
+                    <label style="font-weight:700; display:block; margin-top:4px;">Base URL:</label>
+                    <input type="text" id="customBaseUrlInput" class="api-input" placeholder="https://api.example.com/v1">
+                    <label style="font-weight:700;">API Key:</label>
+                    <input type="password" id="customApiKeyInput" class="api-input" placeholder="✅ Đã lưu API Key">
 
-                    <label style="font-weight:700; display:block; margin-top:4px;">Danh sách Model từ tài khoản (bấm Lấy để nạp):</label>
+                    <label style="font-weight:700; display:block; margin-top:4px;">Danh sách Model (bấm Lấy để nạp):</label>
                     <div style="display:flex; gap:6px;">
-                        <select id="freeModelSelect" class="api-input" style="flex:1;"><option value="">-- Bấm nút Lấy để tải model --</option></select>
+                        <select id="customModelSelect" class="api-input" style="flex:1;"><option value="">-- Bấm nút Lấy để tải model --</option></select>
                         <button type="button" id="fetchModelsBtn" style="margin:6px 0; padding:0 12px; border:none; border-radius:10px; background:#0284c7; color:#fff; font-weight:700; cursor:pointer; white-space:nowrap;">🔄 Lấy</button>
                     </div>
 
-                    <label style="font-weight:700; display:block; margin-top:2px;">Hoặc nhập trực tiếp tên Model FreeLLMAPI:</label>
-                    <input type="text" id="freeModelInput" class="api-input" placeholder="vd: deepseek-chat, qwen-2.5-72b-instruct, gpt-4o-mini...">
+                    <label style="font-weight:700; display:block; margin-top:2px;">Hoặc nhập trực tiếp tên Model:</label>
+                    <input type="text" id="customModelInput" class="api-input" placeholder="vd: llama-3.3-70b-versatile, deepseek-chat, gpt-4o-mini...">
                     <div style="font-size:11px; color:#475569; margin-top:2px;">
-                        💡 Mẹo: Với giọng nói (text), chọn <b>Qwen 72B / DeepSeek / Llama 70B</b> rất chuẩn; với ảnh hóa đơn, nếu model đang chọn không hỗ trợ ảnh thì app tự chuyển sang model Vision/Gemini.
+                        💡 Mẹo: Nhập bất kỳ provider OpenAI-compatible nào (Base URL nên kết thúc bằng /v1). Nếu model không hỗ trợ đọc ảnh khi dùng ảnh hóa đơn, app sẽ tự chuyển sang Gemini.
                     </div>
                 </details>
 
@@ -999,12 +1001,12 @@
         <h3>⚙️ Cấu hình AI &amp; Chatbot</h3>
         <label>Nhà cung cấp AI:</label>
         <select id="chatConfigProvider">
-            <option value="freellmapi">FreeLLMAPI (miễn phí)</option>
+            <option value="custom">Tự do (Custom OpenAI-compatible)</option>
             <option value="gemini">Google Gemini</option>
             <option value="inceptionlabs">InceptionLabs</option>
         </select>
-        <label>FreeLLMAPI API Key (miễn phí):</label>
-        <input type="password" id="chatConfigFreeKey" placeholder="Dán FreeLLMAPI Key vào đây">
+        <label>Custom Provider API Key:</label>
+        <input type="password" id="chatConfigCustomKey" placeholder="Dán Custom Provider API Key vào đây">
         <label>Gemini API Key:</label>
         <input type="password" id="chatConfigGeminiKey" placeholder="Dán Gemini API Key vào đây">
         <label>InceptionLabs API Key:</label>
@@ -1194,6 +1196,7 @@ const K_AI_FREE_URL = "aiFreeUrl";
 const K_AI_FREE_KEY = "aiFreeKey";
 const K_AI_FREE_MODEL = "aiFreeModel";
 const K_AI_FREE_MODELS_CACHE = "aiFreeModelsCache";
+const K_AI_CUSTOM_NAME = "aiCustomName";
 const K_AI_PROVIDER = "aiProvider";
 const K_AI_INCEPTION_URL = "aiInceptionUrl";
 const K_AI_INCEPTION_KEY = "aiInceptionKey";
@@ -2124,11 +2127,12 @@ function exportCustomerRevenueReport() {
 let GEMINI_API_KEY = "";
 let GEMINI_MODEL = "gemini-3.5-flash";
 
-let FREE_LLM_BASE_URL = "https://api.freellmapi.com/v1";
-let FREE_LLM_API_KEY = "";
-let FREE_LLM_MODEL = "gpt-4o-mini";
-let FREE_LLM_CACHED_MODELS = [];
-let AI_PREFERRED_PROVIDER = "freellmapi";
+let CUSTOM_NAME = "Custom";
+let CUSTOM_BASE_URL = "https://api.example.com/v1";
+let CUSTOM_API_KEY = "";
+let CUSTOM_MODEL = "gpt-4o-mini";
+let CUSTOM_CACHED_MODELS = [];
+let AI_PREFERRED_PROVIDER = "custom";
 
 let INCEPTION_BASE_URL = "https://api.inceptionlabs.ai/v1";
 let INCEPTION_API_KEY = "";
@@ -2143,17 +2147,21 @@ let aiDraftResult = {
 
 function normalizeBaseUrl(url) {
     let u = (url || "").trim().replace(/\/+$/, "");
-    if (!u) return "https://api.freellmapi.com/v1";
+    if (!u) return "https://api.example.com/v1";
     if (!/\/v\d+$/i.test(u)) u += "/v1";
     return u;
 }
 
-function getActiveFreeLLMModel() {
-    const typed = (document.getElementById("freeModelInput")?.value || "").trim();
+function getActiveCustomModel() {
+    const typed = (document.getElementById("customModelInput")?.value || "").trim();
     if (typed) return typed;
-    const selected = (document.getElementById("freeModelSelect")?.value || "").trim();
+    const selected = (document.getElementById("customModelSelect")?.value || "").trim();
     if (selected) return selected;
-    return FREE_LLM_MODEL || "gpt-4o-mini";
+    return CUSTOM_MODEL || "gpt-4o-mini";
+}
+function getActiveCustomName() {
+    const n = (document.getElementById("customNameInput")?.value || "").trim();
+    return n || CUSTOM_NAME || "Custom";
 }
 
 function getActiveInceptionModel() {
@@ -2180,8 +2188,8 @@ function isVisionCapableModel(id) {
     return /(gpt-4o|gpt-4\.1|gpt-4-turbo|vision|vl|gemini|claude-3|claude-4|pixtral|llava|minicpm-v|internvl|qwen.*vl|gemma-3)/i.test(s);
 }
 
-function populateFreeModelDropdown(models, selectedModel) {
-    const sel = document.getElementById("freeModelSelect");
+function populateCustomModelDropdown(models, selectedModel) {
+    const sel = document.getElementById("customModelSelect");
     if (!sel) return;
     if (!Array.isArray(models) || models.length === 0) {
         sel.innerHTML = `<option value="">-- Bấm nút Lấy để tải model --</option>`;
@@ -2205,7 +2213,7 @@ function updateModelBadge() {
     let label;
     if (AI_PREFERRED_PROVIDER === "gemini") label = `${GEMINI_MODEL}`;
     else if (AI_PREFERRED_PROVIDER === "inceptionlabs") label = `InceptionLabs (${getActiveInceptionModel()})`;
-    else label = `FreeLLMAPI (${getActiveFreeLLMModel()})`;
+    else label = `${getActiveCustomName()} (${getActiveCustomModel()})`;
     document.getElementById("modelBadge").innerText = label;
 }
 
@@ -2213,31 +2221,33 @@ function saveApiKey() {
     const prov = document.getElementById("aiProviderSelect").value;
     const gModel = document.getElementById("geminiModelSelect").value;
     const gKey = document.getElementById("apiKeyInput").value.trim();
-    const fUrl = normalizeBaseUrl(document.getElementById("freeBaseUrlInput").value);
-    const fKey = document.getElementById("freeApiKeyInput").value.trim();
-    const fModel = getActiveFreeLLMModel();
+    const cName = (document.getElementById("customNameInput")?.value || "").trim();
+    const cUrl = normalizeBaseUrl(document.getElementById("customBaseUrlInput").value);
+    const cKey = document.getElementById("customApiKeyInput").value.trim();
+    const cModel = getActiveCustomModel();
 
     AI_PREFERRED_PROVIDER = prov;
 
     GEMINI_MODEL = gModel;
 
-    FREE_LLM_BASE_URL = fUrl;
-    document.getElementById("freeBaseUrlInput").value = FREE_LLM_BASE_URL;
+    if (cName) CUSTOM_NAME = cName;
+    CUSTOM_BASE_URL = cUrl;
+    document.getElementById("customBaseUrlInput").value = CUSTOM_BASE_URL;
 
     if (gKey) {
         GEMINI_API_KEY = gKey;
         document.getElementById("apiKeyInput").value = "";
         document.getElementById("apiKeyInput").placeholder = "✅ Đã lưu Gemini API Key";
     }
-    if (fKey) {
-        FREE_LLM_API_KEY = fKey;
-        document.getElementById("freeApiKeyInput").value = "";
-        document.getElementById("freeApiKeyInput").placeholder = "✅ Đã lưu FreeLLMAPI Key";
+    if (cKey) {
+        CUSTOM_API_KEY = cKey;
+        document.getElementById("customApiKeyInput").value = "";
+        document.getElementById("customApiKeyInput").placeholder = "✅ Đã lưu API Key";
     }
-    if (fModel) {
-        FREE_LLM_MODEL = fModel;
-        document.getElementById("freeModelInput").value = fModel;
-        populateFreeModelDropdown(FREE_LLM_CACHED_MODELS, fModel);
+    if (cModel) {
+        CUSTOM_MODEL = cModel;
+        document.getElementById("customModelInput").value = cModel;
+        populateCustomModelDropdown(CUSTOM_CACHED_MODELS, cModel);
     }
 
     const iUrl = normalizeBaseUrl(document.getElementById("inceptionBaseUrlInput").value);
@@ -2261,11 +2271,11 @@ function saveApiKey() {
     alert("✅ Đã lưu cấu hình AI!");
 }
 
-async function fetchFreeLLMModels() {
-    const baseUrl = normalizeBaseUrl(document.getElementById("freeBaseUrlInput").value);
-    const key = document.getElementById("freeApiKeyInput").value.trim() || FREE_LLM_API_KEY;
+async function fetchCustomModels() {
+    const baseUrl = normalizeBaseUrl(document.getElementById("customBaseUrlInput").value);
+    const key = document.getElementById("customApiKeyInput").value.trim() || CUSTOM_API_KEY;
     const statusDiv = document.getElementById("aiStatus");
-    statusDiv.innerText = "⏳ Đang lấy danh sách model từ FreeLLMAPI...";
+    statusDiv.innerText = "⏳ Đang lấy danh sách model...";
     try {
         const headers = { "Content-Type": "application/json" };
         if (key) headers["Authorization"] = `Bearer ${key}`;
@@ -2274,12 +2284,12 @@ async function fetchFreeLLMModels() {
         const data = await res.json();
         const list = Array.isArray(data.data) ? data.data.map(m => m.id).filter(Boolean) : [];
         if (list.length > 0) {
-            FREE_LLM_CACHED_MODELS = list;
+            CUSTOM_CACHED_MODELS = list;
             const sorted = [...new Set(list)].sort((a, b) => scoreFreeModel(b) - scoreFreeModel(a));
             const best = sorted[0];
-            populateFreeModelDropdown(sorted, best);
-            document.getElementById("freeModelInput").value = best;
-            FREE_LLM_MODEL = best;
+            populateCustomModelDropdown(sorted, best);
+            document.getElementById("customModelInput").value = best;
+            CUSTOM_MODEL = best;
             saveData();
             updateModelBadge();
             statusDiv.innerText = `✅ Đã nạp ${sorted.length} model và tự chọn model mạnh: ${best}`;
@@ -2328,10 +2338,10 @@ function extractJsonObject(rawText) {
     return JSON.parse(match[0]);
 }
 
-async function callFreeLLMAPI(messages, overrideModel = null) {
-    const baseUrl = normalizeBaseUrl(document.getElementById("freeBaseUrlInput").value || FREE_LLM_BASE_URL);
-    const apiKey = (document.getElementById("freeApiKeyInput").value.trim() || FREE_LLM_API_KEY);
-    const model = overrideModel || getActiveFreeLLMModel();
+async function callCustomAPI(messages, overrideModel = null) {
+    const baseUrl = normalizeBaseUrl(document.getElementById("customBaseUrlInput").value || CUSTOM_BASE_URL);
+    const apiKey = (document.getElementById("customApiKeyInput").value.trim() || CUSTOM_API_KEY);
+    const model = overrideModel || getActiveCustomModel();
 
     const headers = { "Content-Type": "application/json" };
     if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
@@ -2344,11 +2354,11 @@ async function callFreeLLMAPI(messages, overrideModel = null) {
 
     if (!res.ok) {
         const errText = await res.text();
-        throw new Error(`FreeLLMAPI (${model}) lỗi ${res.status}: ${errText.slice(0, 150)}`);
+        throw new Error(`${getActiveCustomName()} (${model}) lỗi ${res.status}: ${errText.slice(0, 150)}`);
     }
     const data = await res.json();
     const content = data.choices?.[0]?.message?.content;
-    if (!content) throw new Error("FreeLLMAPI không trả về nội dung");
+    if (!content) throw new Error(`${getActiveCustomName()} không trả về nội dung`);
     return extractJsonObject(content);
 }
 
@@ -2408,9 +2418,9 @@ async function callGeminiDirect(parts) {
 }
 
 function providerOrder(pref) {
-    if (pref === "gemini") return ["gemini", "freellmapi", "inceptionlabs"];
-    if (pref === "inceptionlabs") return ["inceptionlabs", "freellmapi", "gemini"];
-    return ["freellmapi", "gemini", "inceptionlabs"];
+    if (pref === "gemini") return ["gemini", "custom", "inceptionlabs"];
+    if (pref === "inceptionlabs") return ["inceptionlabs", "custom", "gemini"];
+    return ["custom", "gemini", "inceptionlabs"];
 }
 
 async function runOrderAI({ promptText, imageBase64 = null, imageMime = "", audioBase64 = null, audioMime = "" }) {
@@ -2421,11 +2431,11 @@ async function runOrderAI({ promptText, imageBase64 = null, imageMime = "", audi
 
     for (const prov of providers) {
         try {
-            if (prov === "freellmapi") {
+            if (prov === "custom") {
                 if (audioBase64) throw new Error("Audio ưu tiên Gemini");
-                let chosenModel = getActiveFreeLLMModel();
+                let chosenModel = getActiveCustomModel();
                 if (imageBase64 && !isVisionCapableModel(chosenModel)) {
-                    const visionAlt = FREE_LLM_CACHED_MODELS.find(m => isVisionCapableModel(m));
+                    const visionAlt = CUSTOM_CACHED_MODELS.find(m => isVisionCapableModel(m));
                     if (visionAlt) {
                         chosenModel = visionAlt;
                     } else {
@@ -2439,8 +2449,8 @@ async function runOrderAI({ promptText, imageBase64 = null, imageMime = "", audi
                         image_url: { url: `data:${imageMime || "image/jpeg"};base64,${imageBase64}` }
                     });
                 }
-                const parsed = await callFreeLLMAPI([{ role: "user", content: userContent }], chosenModel);
-                return { parsed, usedProvider: `FreeLLMAPI (${chosenModel})` };
+                const parsed = await callCustomAPI([{ role: "user", content: userContent }], chosenModel);
+                return { parsed, usedProvider: `${getActiveCustomName()} (${chosenModel})` };
             } else if (prov === "inceptionlabs") {
                 if (imageBase64 || audioBase64) {
                     throw new Error("InceptionLabs chỉ hỗ trợ chữ, chuyển sang provider khác...");
@@ -2460,7 +2470,7 @@ async function runOrderAI({ promptText, imageBase64 = null, imageMime = "", audi
             }
         } catch (err) {
             lastError = err;
-            const label = prov === "freellmapi" ? "FreeLLMAPI" : prov === "inceptionlabs" ? "InceptionLabs" : "Gemini";
+            const label = prov === "custom" ? getActiveCustomName() : prov === "inceptionlabs" ? "InceptionLabs" : "Gemini";
             providerErrors.push(`${label}: ${err.message}`);
             console.warn(`Provider ${prov} thất bại:`, err.message);
         }
@@ -2994,15 +3004,16 @@ async function loadData() {
         // Cấu hình AI
         GEMINI_API_KEY = (await idbGet(K_AI_GEMINI_KEY)) || "";
         GEMINI_MODEL = (await idbGet(K_AI_GEMINI_MODEL)) || "gemini-3.5-flash";
-        FREE_LLM_BASE_URL = (await idbGet(K_AI_FREE_URL)) || "https://api.freellmapi.com/v1";
-        FREE_LLM_API_KEY = (await idbGet(K_AI_FREE_KEY)) || "";
-        FREE_LLM_MODEL = (await idbGet(K_AI_FREE_MODEL)) || "gpt-4o-mini";
+        CUSTOM_NAME = (await idbGet(K_AI_CUSTOM_NAME)) || "Custom";
+        CUSTOM_BASE_URL = (await idbGet(K_AI_FREE_URL)) || "https://api.example.com/v1";
+        CUSTOM_API_KEY = (await idbGet(K_AI_FREE_KEY)) || "";
+        CUSTOM_MODEL = (await idbGet(K_AI_FREE_MODEL)) || "gpt-4o-mini";
         const mm = await idbGet(K_AI_FREE_MODELS_CACHE);
         if (mm) {
-            try { FREE_LLM_CACHED_MODELS = typeof mm === "string" ? JSON.parse(mm) : mm; }
-            catch (e) { FREE_LLM_CACHED_MODELS = []; }
+            try { CUSTOM_CACHED_MODELS = typeof mm === "string" ? JSON.parse(mm) : mm; }
+            catch (e) { CUSTOM_CACHED_MODELS = []; }
         }
-        AI_PREFERRED_PROVIDER = (await idbGet(K_AI_PROVIDER)) || "freellmapi";
+        AI_PREFERRED_PROVIDER = (await idbGet(K_AI_PROVIDER)) || "custom";
         INCEPTION_BASE_URL = (await idbGet(K_AI_INCEPTION_URL)) || "https://api.inceptionlabs.ai/v1";
         INCEPTION_API_KEY = (await idbGet(K_AI_INCEPTION_KEY)) || "";
         INCEPTION_MODEL = (await idbGet(K_AI_INCEPTION_MODEL)) || "mercury-3";
@@ -3047,11 +3058,12 @@ async function loadData() {
 
     document.getElementById("aiProviderSelect").value = AI_PREFERRED_PROVIDER;
     document.getElementById("geminiModelSelect").value = GEMINI_MODEL;
-    document.getElementById("freeBaseUrlInput").value = FREE_LLM_BASE_URL;
-    document.getElementById("freeModelInput").value = FREE_LLM_MODEL;
-    populateFreeModelDropdown(FREE_LLM_CACHED_MODELS, FREE_LLM_MODEL);
-    if (FREE_LLM_API_KEY) {
-        document.getElementById("freeApiKeyInput").placeholder = "✅ Đã lưu FreeLLMAPI Key";
+    document.getElementById("customNameInput").value = CUSTOM_NAME;
+    document.getElementById("customBaseUrlInput").value = CUSTOM_BASE_URL;
+    document.getElementById("customModelInput").value = CUSTOM_MODEL;
+    populateCustomModelDropdown(CUSTOM_CACHED_MODELS, CUSTOM_MODEL);
+    if (CUSTOM_API_KEY) {
+        document.getElementById("customApiKeyInput").placeholder = "✅ Đã lưu API Key";
     }
     if (GEMINI_API_KEY) {
         document.getElementById("apiKeyInput").placeholder = "✅ Đã lưu Gemini API Key";
@@ -3079,10 +3091,11 @@ async function saveData() {
             idbSet(K_DRIVE_AUTO, String(DRIVE_AUTO_SYNC)),
             idbSet(K_AI_GEMINI_KEY, GEMINI_API_KEY),
             idbSet(K_AI_GEMINI_MODEL, GEMINI_MODEL),
-            idbSet(K_AI_FREE_URL, FREE_LLM_BASE_URL),
-            idbSet(K_AI_FREE_KEY, FREE_LLM_API_KEY),
-            idbSet(K_AI_FREE_MODEL, FREE_LLM_MODEL),
-            idbSet(K_AI_FREE_MODELS_CACHE, JSON.stringify(FREE_LLM_CACHED_MODELS)),
+            idbSet(K_AI_CUSTOM_NAME, CUSTOM_NAME),
+            idbSet(K_AI_FREE_URL, CUSTOM_BASE_URL),
+            idbSet(K_AI_FREE_KEY, CUSTOM_API_KEY),
+            idbSet(K_AI_FREE_MODEL, CUSTOM_MODEL),
+            idbSet(K_AI_FREE_MODELS_CACHE, JSON.stringify(CUSTOM_CACHED_MODELS)),
             idbSet(K_AI_PROVIDER, AI_PREFERRED_PROVIDER),
             idbSet(K_AI_INCEPTION_URL, INCEPTION_BASE_URL),
             idbSet(K_AI_INCEPTION_KEY, INCEPTION_API_KEY),
@@ -3568,7 +3581,7 @@ document.getElementById("openAiBtn").onclick = () => openAiModal("image");
 document.getElementById("openVoiceBtn").onclick = () => openAiModal("voice");
 document.getElementById("closeAiBtn").onclick = () => { stopAudioRecording(); stopLiveSpeechRecognition(); document.getElementById("aiModal").style.display = "none"; };
 document.getElementById("saveApiKeyBtn").onclick = saveApiKey;
-document.getElementById("fetchModelsBtn").onclick = fetchFreeLLMModels;
+document.getElementById("fetchModelsBtn").onclick = fetchCustomModels;
 document.getElementById("applyAiBtn").onclick = applyAIToTable;
 
 // ========== XUẤT / NHẬP CẤU HÌNH JSON ==========
@@ -3579,12 +3592,13 @@ function collectConfigJson() {
         exportedAt: new Date().toISOString(),
         driveWebhookUrl: (document.getElementById("driveWebhookUrlInput")?.value || "").trim(),
         driveAutoSync: Boolean(document.getElementById("driveAutoSyncCheckbox")?.checked),
-        aiProvider: document.getElementById("aiProviderSelect")?.value || "freellmapi",
+        aiProvider: document.getElementById("aiProviderSelect")?.value || "custom",
         geminiModel: (document.getElementById("geminiModelSelect")?.value || ""),
         geminiKey: (document.getElementById("apiKeyInput")?.value || "").trim() || fbGet(K_AI_GEMINI_KEY) || "",
-        freeBaseUrl: (document.getElementById("freeBaseUrlInput")?.value || "").trim(),
-        freeKey: (document.getElementById("freeApiKeyInput")?.value || "").trim() || fbGet(K_AI_FREE_KEY) || "",
-        freeModel: (document.getElementById("freeModelInput")?.value || "").trim(),
+        customName: (document.getElementById("customNameInput")?.value || "").trim(),
+        customBaseUrl: (document.getElementById("customBaseUrlInput")?.value || "").trim(),
+        customKey: (document.getElementById("customApiKeyInput")?.value || "").trim() || fbGet(K_AI_FREE_KEY) || "",
+        customModel: (document.getElementById("customModelInput")?.value || "").trim(),
         inceptionBaseUrl: (document.getElementById("inceptionBaseUrlInput")?.value || "").trim(),
         inceptionKey: (document.getElementById("inceptionApiKeyInput")?.value || "").trim() || fbGet(K_AI_INCEPTION_KEY) || "",
         inceptionModel: (document.getElementById("inceptionModelInput")?.value || "").trim()
@@ -3607,9 +3621,13 @@ function applyConfigJson(cfg) {
     if (cfg.aiProvider) { const el = document.getElementById("aiProviderSelect"); if (el) el.value = cfg.aiProvider; AI_PREFERRED_PROVIDER = cfg.aiProvider; }
     if (cfg.geminiModel) { const el = document.getElementById("geminiModelSelect"); if (el) el.value = cfg.geminiModel; }
     if (cfg.geminiKey) { const el = document.getElementById("apiKeyInput"); if (el) el.value = cfg.geminiKey; }
-    if (cfg.freeBaseUrl) { const el = document.getElementById("freeBaseUrlInput"); if (el) el.value = cfg.freeBaseUrl; }
-    if (cfg.freeKey) { const el = document.getElementById("freeApiKeyInput"); if (el) el.value = cfg.freeKey; }
-    if (cfg.freeModel) { const el = document.getElementById("freeModelInput"); if (el) el.value = cfg.freeModel; FREE_LLM_MODEL = cfg.freeModel; }
+    if (cfg.customName) { const el = document.getElementById("customNameInput"); if (el) el.value = cfg.customName; CUSTOM_NAME = cfg.customName; }
+    const cBaseUrl = cfg.customBaseUrl || cfg.freeBaseUrl || "";
+    if (cBaseUrl) { const el = document.getElementById("customBaseUrlInput"); if (el) el.value = cBaseUrl; }
+    const cKey = cfg.customKey || cfg.freeKey || "";
+    if (cKey) { const el = document.getElementById("customApiKeyInput"); if (el) el.value = cKey; }
+    const cModel = cfg.customModel || cfg.freeModel || "";
+    if (cModel) { const el = document.getElementById("customModelInput"); if (el) el.value = cModel; CUSTOM_MODEL = cModel; }
     if (cfg.inceptionBaseUrl) { const el = document.getElementById("inceptionBaseUrlInput"); if (el) el.value = cfg.inceptionBaseUrl; }
     if (cfg.inceptionKey) { const el = document.getElementById("inceptionApiKeyInput"); if (el) el.value = cfg.inceptionKey; }
     if (cfg.inceptionModel) { const el = document.getElementById("inceptionModelInput"); if (el) el.value = cfg.inceptionModel; INCEPTION_MODEL = cfg.inceptionModel; }
@@ -3636,15 +3654,18 @@ document.getElementById("configFileInput").onchange = (e) => {
     if (e.target.files && e.target.files[0]) importConfigJson(e.target.files[0]);
 };
 
-document.getElementById("freeModelSelect").onchange = function () {
+document.getElementById("customModelSelect").onchange = function () {
     if (this.value) {
-        document.getElementById("freeModelInput").value = this.value;
-        FREE_LLM_MODEL = this.value;
+        document.getElementById("customModelInput").value = this.value;
+        CUSTOM_MODEL = this.value;
         saveData();
         updateModelBadge();
     }
 };
-document.getElementById("freeModelInput").oninput = function () {
+document.getElementById("customModelInput").oninput = function () {
+    updateModelBadge();
+};
+document.getElementById("customNameInput").oninput = function () {
     updateModelBadge();
 };
 document.getElementById("aiProviderSelect").onchange = function () {
@@ -3827,8 +3848,8 @@ async function chatCallLLM(userText) {
     let lastErr = null;
     for (const prov of providers) {
         try {
-            if (prov === "freellmapi") {
-                return await callFreeLLMAPI([
+            if (prov === "custom") {
+                return await callCustomAPI([
                     { role: "system", content: system },
                     { role: "user", content: userText }
                 ]);
@@ -3985,10 +4006,10 @@ async function chatSend() {
         chatRenderReply(parsed);
     } catch (e) {
         chatSetTyping(false);
-        const hasKey = (document.getElementById("freeApiKeyInput").value.trim() || FREE_LLM_API_KEY)
+        const hasKey = (document.getElementById("customApiKeyInput").value.trim() || CUSTOM_API_KEY)
             || (document.getElementById("apiKeyInput").value.trim() || GEMINI_API_KEY)
             || (document.getElementById("inceptionApiKeyInput").value.trim() || INCEPTION_API_KEY);
-        chatAddMsg(hasKey ? ("⚠️ Lỗi AI: " + e.message) : "⚠️ Chưa có API Key AI. Vào phần **Cấu hình AI** để nhập key (FreeLLMAPI / Gemini / InceptionLabs) trước nhé!", "bot");
+        chatAddMsg(hasKey ? ("⚠️ Lỗi AI: " + e.message) : "⚠️ Chưa có API Key AI. Vào phần **Cấu hình AI** để nhập key (Custom Provider / Gemini / InceptionLabs) trước nhé!", "bot");
     } finally {
         if (sendBtn) sendBtn.disabled = false;
     }
@@ -4057,14 +4078,14 @@ function chatToggleVoice() {
 // ⚙️ Cấu hình AI cho chatbot
 function openChatConfig() {
     const provSel = document.getElementById("chatConfigProvider");
-    const freeInp = document.getElementById("chatConfigFreeKey");
+    const freeInp = document.getElementById("chatConfigCustomKey");
     const gemInp = document.getElementById("chatConfigGeminiKey");
     const inpInp = document.getElementById("chatConfigInceptionKey");
-    if (provSel) provSel.value = AI_PREFERRED_PROVIDER || "freellmapi";
-    const fk = (document.getElementById("freeApiKeyInput")?.value.trim()) || FREE_LLM_API_KEY;
+    if (provSel) provSel.value = AI_PREFERRED_PROVIDER || "custom";
+    const fk = (document.getElementById("customApiKeyInput")?.value.trim()) || CUSTOM_API_KEY;
     const gk = (document.getElementById("apiKeyInput")?.value.trim()) || GEMINI_API_KEY;
     const ik = (document.getElementById("inceptionApiKeyInput")?.value.trim()) || INCEPTION_API_KEY;
-    if (freeInp) freeInp.placeholder = fk ? "✅ Đã lưu FreeLLMAPI Key" : "Dán FreeLLMAPI Key vào đây";
+    if (freeInp) freeInp.placeholder = fk ? "✅ Đã lưu Custom Provider Key" : "Dán Custom Provider API Key vào đây";
     if (gemInp) gemInp.placeholder = gk ? "✅ Đã lưu Gemini API Key" : "Dán Gemini API Key vào đây";
     if (inpInp) inpInp.placeholder = ik ? "✅ Đã lưu InceptionLabs Key" : "Dán InceptionLabs API Key vào đây";
     const st = document.getElementById("chatConfigStatus");
@@ -4078,17 +4099,17 @@ function closeChatConfig() {
 }
 function saveChatConfig() {
     const prov = document.getElementById("chatConfigProvider").value;
-    const fk = document.getElementById("chatConfigFreeKey").value.trim();
+    const fk = document.getElementById("chatConfigCustomKey").value.trim();
     const gk = document.getElementById("chatConfigGeminiKey").value.trim();
     const ik = document.getElementById("chatConfigInceptionKey").value.trim();
     AI_PREFERRED_PROVIDER = prov;
-    if (fk) { FREE_LLM_API_KEY = fk; document.getElementById("chatConfigFreeKey").value = ""; }
+    if (fk) { CUSTOM_API_KEY = fk; document.getElementById("chatConfigCustomKey").value = ""; }
     if (gk) { GEMINI_API_KEY = gk; document.getElementById("chatConfigGeminiKey").value = ""; }
     if (ik) { INCEPTION_API_KEY = ik; document.getElementById("chatConfigInceptionKey").value = ""; }
     // Đồng bộ với phần cấu hình AI cũ (aiModal) nếu tồn tại
     const ap = document.getElementById("aiProviderSelect"); if (ap) ap.value = prov;
-    const fi = document.getElementById("freeApiKeyInput");
-    if (fi) { if (fk) fi.value = ""; fi.placeholder = FREE_LLM_API_KEY ? "✅ Đã lưu FreeLLMAPI Key" : "Chưa có key"; }
+    const fi = document.getElementById("customApiKeyInput");
+    if (fi) { if (fk) fi.value = ""; fi.placeholder = CUSTOM_API_KEY ? "✅ Đã lưu API Key" : "Chưa có key"; }
     const gi = document.getElementById("apiKeyInput");
     if (gi) { if (gk) gi.value = ""; gi.placeholder = GEMINI_API_KEY ? "✅ Đã lưu Gemini API Key" : "Chưa có key"; }
     const ii = document.getElementById("inceptionApiKeyInput");
