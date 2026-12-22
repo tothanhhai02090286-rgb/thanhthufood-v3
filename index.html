@@ -3578,12 +3578,12 @@ function collectConfigJson() {
         driveAutoSync: Boolean(document.getElementById("driveAutoSyncCheckbox")?.checked),
         aiProvider: document.getElementById("aiProviderSelect")?.value || "freellmapi",
         geminiModel: (document.getElementById("geminiModelSelect")?.value || ""),
-        geminiKey: (document.getElementById("apiKeyInput")?.value || "").trim(),
+        geminiKey: (document.getElementById("apiKeyInput")?.value || "").trim() || fbGet(K_AI_GEMINI_KEY) || "",
         freeBaseUrl: (document.getElementById("freeBaseUrlInput")?.value || "").trim(),
-        freeKey: (document.getElementById("freeApiKeyInput")?.value || "").trim(),
+        freeKey: (document.getElementById("freeApiKeyInput")?.value || "").trim() || fbGet(K_AI_FREE_KEY) || "",
         freeModel: (document.getElementById("freeModelInput")?.value || "").trim(),
         inceptionBaseUrl: (document.getElementById("inceptionBaseUrlInput")?.value || "").trim(),
-        inceptionKey: (document.getElementById("inceptionApiKeyInput")?.value || "").trim(),
+        inceptionKey: (document.getElementById("inceptionApiKeyInput")?.value || "").trim() || fbGet(K_AI_INCEPTION_KEY) || "",
         inceptionModel: (document.getElementById("inceptionModelInput")?.value || "").trim()
     };
 }
