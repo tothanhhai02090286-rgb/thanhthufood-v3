@@ -2,6 +2,11 @@
 <html lang="vi"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="ThanhThưFood">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <title>Thanh Thư Food v3 - AI Ảnh &amp; Giọng Nói</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -4147,6 +4152,15 @@ function saveChatConfig() {
         ch.onclick = function () { var i = document.getElementById("chatInput"); if (i) i.value = ch.dataset.q; chatSend(); };
     });
     chatAddMsg("Chào bạn! 👋 Mình là trợ lý AI của cửa hàng. Mình giúp được: hỏi giá, xem nợ khách, doanh thu, gợi ý đơn sót, và ghi đơn giúp bạn. Bạn có thể **gõ** hoặc bấm **nút 🎤 để nói lệnh**. Thử hỏi mình nhé!", "bot");
+
+    // Service Worker for PWA
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').then(() => {
+            console.log('Service Worker registered');
+        }).catch(err => {
+            console.warn('Service Worker registration failed:', err);
+        });
+    }
 })();
 </script>
 
