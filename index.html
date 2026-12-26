@@ -2114,11 +2114,14 @@ function exportCustomerRevenueReport() {
         txt += `${i + 1}. [${t.date || ""}] ${t.customer} - Hàng: ${formatNumber(t.totalMerch || 0)} ₫ - Đưa: ${formatNumber(t.paidAmount || 0)} ₫ - Nợ: ${formatNumber(t.debtAfter || 0)} ₫\n`;
         if (Array.isArray(t.items) && t.items.length) {
             txt += `     Chi tiết mặt hàng:\n`;
-            txt += `     Mã | Mặt hàng            | Khối lượng | Thành tiền\n`;
+            txt += `     Mã | Mặt hàng            | Khối lượng |    Đơn giá | Thành tiền\n`;
             t.items.forEach(it => {
                 const pid = it.productId !== undefined ? it.productId : (it.id ?? "-");
                 const line = it.lineTotal !== undefined ? it.lineTotal : ((it.quantity || 0) * (it.unitPrice || 0));
-                txt += `     ${pid} | ${(it.name || "?").padEnd(20)} | ${String(formatDecimal(it.quantity)).padStart(6)} kg | ${formatNumber(line)} ₫\n`;
+                const unit = (it.unitPrice !== undefined && it.unitPrice !== null)
+                    ? it.unitPrice
+                    : ((it.quantity || 0) > 0 ? line / it.quantity : 0);
+                txt += `     ${pid} | ${(it.name || "?").padEnd(20)} | ${String(formatDecimal(it.quantity)).padStart(6)} kg | ${formatNumber(unit).padStart(10)} ₫ | ${formatNumber(line)} ₫\n`;
             });
         }
     });
@@ -3911,15 +3914,18 @@ function chatAppendCustomerReport(action) {
         grandDebt += t.debtAfter || 0;
         html += `<div style="margin-top:8px; font-weight:800; color:#1e3a8a;">#${idx + 1} • ${t.date || ""}</div>`;
         html += `<table style="width:100%; border-collapse:collapse; font-size:12px; margin-top:4px;">
-            <tr style="background:#e0e7ff;"><th style="padding:3px 4px; text-align:left;">Mã</th><th style="text-align:left;">Mặt hàng</th><th style="text-align:right;">KG</th><th style="text-align:right;">Tiền</th></tr>`;
+            <tr style="background:#e0e7ff;"><th style="padding:3px 4px; text-align:left;">Mã</th><th style="text-align:left;">Mặt hàng</th><th style="text-align:right;">KG</th><th style="text-align:right;">Đơn giá</th><th style="text-align:right;">Tiền</th></tr>`;
         if (Array.isArray(t.items) && t.items.length) {
             t.items.forEach(it => {
                 const pid = it.productId !== undefined ? it.productId : (it.id ?? "-");
                 const line = it.lineTotal !== undefined ? it.lineTotal : ((it.quantity || 0) * (it.unitPrice || 0));
-                html += `<tr><td style="padding:2px 4px;">${pid}</td><td>${it.name || "?"}</td><td style="text-align:right;">${formatDecimal(it.quantity)}</td><td style="text-align:right;">${formatNumber(line)}₫</td></tr>`;
+                const unit = (it.unitPrice !== undefined && it.unitPrice !== null)
+                    ? it.unitPrice
+                    : ((it.quantity || 0) > 0 ? line / it.quantity : 0);
+                html += `<tr><td style="padding:2px 4px;">${pid}</td><td>${it.name || "?"}</td><td style="text-align:right;">${formatDecimal(it.quantity)}</td><td style="text-align:right;">${formatNumber(unit)}₫</td><td style="text-align:right;">${formatNumber(line)}₫</td></tr>`;
             });
         } else {
-            html += `<tr><td colspan="4" style="color:#64748b;">(không có chi tiết mặt hàng)</td></tr>`;
+            html += `<tr><td colspan="5" style="color:#64748b;">(không có chi tiết mặt hàng)</td></tr>`;
         }
         html += `</table>`;
         html += `<div style="font-size:11.5px; color:#475569; margin-top:2px;">Đưa: ${formatNumber(t.paidAmount || 0)}₫ | Nợ còn: ${formatNumber(t.debtAfter || 0)}₫</div>`;
