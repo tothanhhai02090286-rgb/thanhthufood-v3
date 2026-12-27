@@ -1026,7 +1026,7 @@ Giá sỉ: Nách 90000 | Nạc 95000 | Tai 75000
             <!-- Mục chọn mặt hàng (nhiều mã) -->
             <div style="border:1px solid #e2e8f0; border-radius:12px; padding:10px; margin-bottom:10px; background:#f8fafc;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-                    <label style="font-weight:700; font-size:13px; color:#0f172a;">📦 Mặt hàng (bỏ trống = tất cả):</label>
+                    <label style="font-weight:700; font-size:13px; color:#0f172a;">📦 Mã hàng (tích để lọc / xuất riêng; tích hết = tất cả):</label>
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
                         <button type="button" class="btn btn-secondary" id="revSelAllBtn" style="padding:5px 10px; font-size:12px;">☑️ Chọn tất cả</button>
                         <button type="button" class="btn btn-secondary" id="revSelNoneBtn" style="padding:5px 10px; font-size:12px;">⬜ Bỏ chọn</button>
@@ -1040,6 +1040,15 @@ Giá sỉ: Nách 90000 | Nạc 95000 | Tai 75000
                 <button type="button" class="btn btn-info" id="calcRevenueBtn" style="flex:0 0 auto; padding:9px 16px;">📊 Tính doanh thu</button>
                 <button type="button" class="btn btn-secondary" id="exportRevenueReportBtn" style="flex:0 0 auto; padding:9px 16px;">📋 Xuất báo cáo khách</button>
                 <button type="button" class="btn btn-primary" id="exportRevenueExcelBtn" style="flex:0 0 auto; padding:9px 16px;">📥 Xuất Excel</button>
+            </div>
+
+            <!-- Xuất báo cáo riêng cho các mã hàng đã tích -->
+            <div style="border:1px solid #bbf7d0; background:#f0fdf4; border-radius:12px; padding:10px; margin-bottom:12px;">
+                <div style="font-weight:700; font-size:13px; color:#166534; margin-bottom:6px;">📤 Xuất riêng cho mã hàng đã tích (theo khách + khung ngày ở trên):</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary" id="exportSelectedCodesReportBtn" style="flex:0 0 auto; padding:9px 16px;">📤 Xuất báo cáo mã hàng riêng</button>
+                    <button type="button" class="btn btn-primary" id="exportSelectedCodesExcelBtn" style="flex:0 0 auto; padding:9px 16px;">📥 Excel mã hàng riêng</button>
+                </div>
             </div>
 
             <div class="revenue-summary-grid">
@@ -2296,9 +2305,19 @@ function exportCustomerRevenueReport() {
 
     let totalMerch = 0, totalPaid = 0, totalDebt = 0;
     matched.forEach(t => {
-        totalMerch += Number(t.totalMerch) || 0;
-        totalPaid += Number(t.paidAmount) || 0;
-        totalDebt += Number(t.debtAfter) || 0;
+        if (pidSet) {
+            const merch = (Array.isArray(t.items) ? t.items : [])
+                .filter(it => pidSet.has(revItemPid(it)))
+                .reduce((a, it) => a + getRevenueItemNumbers(it).line, 0);
+            const paidShare = Math.min(Number(t.paidAmount) || 0, merch);
+            totalMerch += merch;
+            totalPaid += paidShare;
+            totalDebt += merch - paidShare;
+        } else {
+            totalMerch += Number(t.totalMerch) || 0;
+            totalPaid += Number(t.paidAmount) || 0;
+            totalDebt += Number(t.debtAfter) || 0;
+        }
     });
 
     let txt = `BÁO CÁO DOANH THU KHÁCH HÀNG\n================================\nKhách: ${custLabel}\nTừ ngày: ${fromYmd}  ->  Đến ngày: ${toYmd}\nSố hóa đơn: ${matched.length}\n--------------------------------\n`;
@@ -2324,6 +2343,32 @@ function exportCustomerRevenueReport() {
             });
         }
     });
+
+    // Tổng theo từng mã hàng
+    const byCode = {};
+    matched.forEach(t => {
+        let items = Array.isArray(t.items) ? t.items : [];
+        if (pidSet) items = items.filter(it => pidSet.has(revItemPid(it)));
+        items.forEach(it => {
+            const pid = revItemPid(it);
+            const v = getRevenueItemNumbers(it);
+            if (!byCode[pid]) byCode[pid] = { name: it.name || ("SP " + pid), qty: 0, line: 0 };
+            byCode[pid].qty += v.qty;
+            byCode[pid].line += v.line;
+        });
+    });
+    const codeKeys = Object.keys(byCode).sort((a, b) => (byCode[a].name || "").localeCompare(byCode[b].name || "", "vi"));
+    if (codeKeys.length) {
+        let sumQty = 0, sumLine = 0;
+        txt += `\n--------------------------------\nTỔNG THEO TỪNG MÃ HÀNG:\n`;
+        txt += `     Mã | Mặt hàng            | Tổng khối lượng | Thành tiền\n`;
+        codeKeys.forEach(k => {
+            sumQty += byCode[k].qty;
+            sumLine += byCode[k].line;
+            txt += `     ${k} | ${(byCode[k].name || "?").padEnd(20)} | ${String(formatDecimal(byCode[k].qty)).padStart(9)} kg | ${formatNumber(byCode[k].line)} ₫\n`;
+        });
+        txt += `     TỔNG CỘNG: ${formatDecimal(sumQty)} kg | ${formatNumber(sumLine)} ₫\n`;
+    }
 
     document.getElementById("modalTitle").innerText = "📈 BÁO CÁO DOANH THU KHÁCH HÀNG";
     document.getElementById("exportTextarea").value = txt;
@@ -2359,9 +2404,14 @@ function exportCustomerRevenueExcel() {
 
     // Sheet 2: tổng hợp theo mã
     const aggRows = [["Mã", "Mặt hàng", "Tổng khối lượng (kg)", "Thành tiền"]];
+    let sumQty = 0, sumLine = 0;
     Object.keys(agg).sort().forEach(k => {
         aggRows.push([agg[k].pid, agg[k].name, agg[k].qty, agg[k].line]);
+        sumQty += agg[k].qty;
+        sumLine += agg[k].line;
     });
+    aggRows.push(["TỔNG CỘNG", "", sumQty, sumLine]);
+    detailRows.push(["TỔNG CỘNG", "", "", "", sumQty, "", sumLine]);
 
     const wb = XLSX.utils.book_new();
     const wsDetail = XLSX.utils.aoa_to_sheet(detailRows);
@@ -2370,6 +2420,108 @@ function exportCustomerRevenueExcel() {
     XLSX.utils.book_append_sheet(wb, wsAgg, "Tổng hợp theo mã");
 
     const fname = `DoanhThu_${custLabel.replace(/[^\w]+/g, "_")}_${fromYmd}_${toYmd}.xlsx`;
+    XLSX.writeFile(wb, fname);
+}
+
+// ========== BÁO CÁO DOANH THU THEO MÃ HÀNG RIÊNG (MÃ ĐÃ TÍCH) ==========
+function getRevenueItemNumbers(it) {
+    const qty = Number(it.quantity) || 0;
+    const price = Number(it.unitPrice) || 0;
+    const line = Number(it.lineTotal) || qty * price || 0;
+    const unit = price || (qty ? line / qty : 0);
+    return { qty: qty, unit: unit, line: line };
+}
+
+function getSelectedRevenueCodes(matched) {
+    const opts = getRevProductOptions(matched);
+    const pidSet = getSelectedRevPidSet();
+    return opts.filter(o => pidSet === null || pidSet.has(String(o.pid)))
+        .map(o => ({ pid: String(o.pid), name: o.name }));
+}
+
+function collectRevenueRowsByCode(matched, codes) {
+    const buckets = {};
+    codes.forEach(c => { buckets[c.pid] = { pid: c.pid, name: c.name, qty: 0, line: 0, rows: [] }; });
+    const sorted = matched.slice().sort((a, b) => {
+        const da = parseTransactionDateToYMD(a) || "";
+        const db = parseTransactionDateToYMD(b) || "";
+        if (da < db) return -1;
+        if (da > db) return 1;
+        return 0;
+    });
+    sorted.forEach(t => {
+        (Array.isArray(t.items) ? t.items : []).forEach(it => {
+            const b = buckets[revItemPid(it)];
+            if (!b) return;
+            const v = getRevenueItemNumbers(it);
+            b.rows.push({ date: t.date || "", customer: t.customer || "", qty: v.qty, unit: v.unit, line: v.line });
+            b.qty += v.qty;
+            b.line += v.line;
+        });
+    });
+    return codes.map(c => buckets[c.pid]).filter(b => b.rows.length);
+}
+
+function exportSelectedCodesRevenueReport() {
+    const matched = getFilteredRevenueTransactions();
+    const codes = getSelectedRevenueCodes(matched);
+    if (!codes.length) { alert("⚠️ Chưa tích chọn mã hàng nào. Hãy tích ít nhất một mã hàng cần xuất."); return; }
+    const blocks = collectRevenueRowsByCode(matched, codes);
+    if (!blocks.length) { alert("Không có dữ liệu cho mã hàng đã tích trong khoảng ngày này."); return; }
+    const custSel = document.getElementById("revenueCustomerSelect");
+    const custLabel = custSel?.options[custSel.selectedIndex]?.text || "Tất cả khách hàng";
+    const fromYmd = document.getElementById("revenueFromDate")?.value || "Đầu kỳ";
+    const toYmd = document.getElementById("revenueToDate")?.value || "Hiện tại";
+
+    let totalQty = 0, totalLine = 0;
+    let txt = `BÁO CÁO DOANH THU MÃ HÀNG RIÊNG\n================================\nKhách: ${custLabel}\nTừ ngày: ${fromYmd}  ->  Đến ngày: ${toYmd}\nSố mã hàng: ${blocks.length}\n--------------------------------\n`;
+    blocks.forEach((b, i) => {
+        totalQty += b.qty;
+        totalLine += b.line;
+        txt += `${i + 1}. MÃ ${b.pid} - ${b.name}\n`;
+        txt += `   Ngày | Khách | Khối lượng | Đơn giá | Thành tiền\n`;
+        b.rows.forEach(r => {
+            txt += `   ${r.date} | ${r.customer} | ${formatDecimal(r.qty)} kg | ${formatNumber(r.unit)} ₫ | ${formatNumber(r.line)} ₫\n`;
+        });
+        txt += `   >> TỔNG MÃ ${b.pid}: ${formatDecimal(b.qty)} kg | ${formatNumber(b.line)} ₫\n------------------------------\n`;
+    });
+    txt += `TỔNG CỘNG (${blocks.length} mã): ${formatDecimal(totalQty)} kg | ${formatNumber(totalLine)} ₫\n`;
+
+    document.getElementById("modalTitle").innerText = "📤 BÁO CÁO DOANH THU MÃ HÀNG RIÊNG";
+    document.getElementById("exportTextarea").value = txt;
+    document.getElementById("exportModal").style.display = "flex";
+}
+
+function exportSelectedCodesRevenueExcel() {
+    const matched = getFilteredRevenueTransactions();
+    const codes = getSelectedRevenueCodes(matched);
+    if (!codes.length) { alert("⚠️ Chưa tích chọn mã hàng nào. Hãy tích ít nhất một mã hàng cần xuất."); return; }
+    const blocks = collectRevenueRowsByCode(matched, codes);
+    if (!blocks.length) { alert("Không có dữ liệu cho mã hàng đã tích trong khoảng ngày này."); return; }
+    const custSel = document.getElementById("revenueCustomerSelect");
+    const custLabel = custSel?.options[custSel.selectedIndex]?.text || "Tất cả khách hàng";
+    const fromYmd = document.getElementById("revenueFromDate")?.value || "Đầu kỳ";
+    const toYmd = document.getElementById("revenueToDate")?.value || "Hiện tại";
+
+    const detailRows = [["Ngày", "Khách", "Mã", "Mặt hàng", "Khối lượng (kg)", "Đơn giá", "Thành tiền"]];
+    let totalQty = 0, totalLine = 0;
+    blocks.forEach(b => {
+        b.rows.forEach(r => {
+            detailRows.push([r.date, r.customer, b.pid, b.name, r.qty, r.unit, r.line]);
+            totalQty += r.qty;
+            totalLine += r.line;
+        });
+    });
+    detailRows.push(["TỔNG CỘNG", "", "", "", totalQty, "", totalLine]);
+
+    const aggRows = [["Mã", "Mặt hàng", "Tổng khối lượng (kg)", "Thành tiền"]];
+    blocks.forEach(b => aggRows.push([b.pid, b.name, b.qty, b.line]));
+    aggRows.push(["TỔNG CỘNG", "", totalQty, totalLine]);
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detailRows), "Chi tiết theo ngày");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aggRows), "Tổng hợp theo mã");
+    const fname = `DoanhThu_MaHang_${custLabel.replace(/[^\w]+/g, "_")}_${fromYmd}_${toYmd}.xlsx`;
     XLSX.writeFile(wb, fname);
 }
 
@@ -4068,6 +4220,8 @@ document.getElementById("pullDriveBtn").onclick = () => pullDataFromGoogleDrive(
 document.getElementById("calcRevenueBtn").onclick = calculateCustomerRevenueRange;
 document.getElementById("exportRevenueReportBtn").onclick = exportCustomerRevenueReport;
 document.getElementById("exportRevenueExcelBtn").onclick = exportCustomerRevenueExcel;
+document.getElementById("exportSelectedCodesReportBtn").onclick = exportSelectedCodesRevenueReport;
+document.getElementById("exportSelectedCodesExcelBtn").onclick = exportSelectedCodesRevenueExcel;
 document.getElementById("revenueCustomerSelect").onchange = calculateCustomerRevenueRange;
 document.getElementById("revenueFromDate").onchange = calculateCustomerRevenueRange;
 document.getElementById("revenueToDate").onchange = calculateCustomerRevenueRange;
