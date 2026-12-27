@@ -3399,8 +3399,28 @@ function parseMonthlySalesText(text) {
 
 function parseNumber2(v) {
     if (v == null) return 0;
-    const n = parseFloat(String(v).replace(/\./g, "").replace(",", "."));
-    return isNaN(n) ? 0 : n;
+    const s = String(v).trim().replace(/\s+/g, "");
+    if (!s) return 0;
+    const hasDot = s.includes(".");
+    const hasComma = s.includes(",");
+    let num;
+    if (hasDot && hasComma) {
+        // Cả chấm lẫn phẩy: dấu cuối là thập phân, các dấu trước là hàng nghìn
+        const lastIdx = Math.max(s.lastIndexOf("."), s.lastIndexOf(","));
+        const decSep = s[lastIdx];
+        const intPart = s.slice(0, lastIdx).replace(/[.,]/g, "");
+        const decPart = s.slice(lastIdx + 1);
+        num = parseFloat(intPart + "." + decPart);
+    } else if (hasDot) {
+        const dots = s.split(".").length - 1;
+        num = dots === 1 ? parseFloat(s) : parseFloat(s.replace(/\./g, ""));
+    } else if (hasComma) {
+        const commas = s.split(",").length - 1;
+        num = commas === 1 ? parseFloat(s.replace(",", ".")) : parseFloat(s.replace(/,/g, ""));
+    } else {
+        num = parseFloat(s);
+    }
+    return isNaN(num) ? 0 : num;
 }
 
 function normMonthly(s) {
