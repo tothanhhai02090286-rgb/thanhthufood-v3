@@ -167,6 +167,18 @@
             font-weight: 600;
             font-family: monospace;
         }
+        .sym-badge {
+            display: inline-block;
+            background: #1e3a8a;
+            color: #fff;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1px 6px;
+            border-radius: 8px;
+            margin-left: 4px;
+            vertical-align: middle;
+            letter-spacing: 0.5px;
+        }
         .price-display {
             font-weight: 700;
             background: #fef3c7;
@@ -839,6 +851,11 @@
                 <input type="text" id="customerPhone" placeholder="Số điện thoại">
             </div>
             <div class="customer-row" style="align-items:center;">
+                <label style="font-size:12px; color:#475569; font-weight:700;">🔤 Ký hiệu quy ước:</label>
+                <input type="text" id="customerSymbol" placeholder="VD: DL, HY, H" maxlength="4" style="width:110px; padding:9px 10px; border:1.5px solid #cbd5e1; border-radius:12px; font-size:14px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">
+                <span style="font-size:11px; color:#94a3b8;">Nhìn phát biết giá của khách sỉ nào</span>
+            </div>
+            <div class="customer-row" style="align-items:center;">
                 <label style="font-weight:700; color:#0f172a; font-size:13px; min-width:130px;">📅 Ngày hóa đơn:</label>
                 <input type="date" id="invoiceDate" style="flex:1; min-width:140px; padding:11px 12px; border:1.5px solid #cbd5e1; border-radius:16px; font-size:14px; background:#fff; font-weight:500;">
             </div>
@@ -1484,13 +1501,14 @@ const DEFAULT_CUSTOMERS_SEED = [
     { name: "Anh Em", phone: "", prices: {} },
     { name: "Anh Nam", phone: "", prices: {} },
     { name: "Bộ Đội", phone: "", prices: { "10": 80000, "11": 90000, "12": 80000, "13": 55000, "14": 80000 } },
-    { name: "Hường", phone: "", prices: { "10": 85000 } },
-    { name: "Huy", phone: "", prices: { "11": 90000, "15": 85000, "16": 85000, "17": 70000 } },
-    { name: "Di Linh", phone: "", prices: { "2": 110000, "10": 78000, "11": 90000, "15": 78000, "17": 70000, "18": 45000, "19": 78000, "20": 110000 } },
+    { name: "Hường", phone: "", symbol: "H", prices: { "10": 85000 } },
+    { name: "Huy", phone: "", symbol: "HY", prices: { "11": 90000, "15": 85000, "16": 85000, "17": 70000 } },
+    { name: "Di Linh", phone: "", symbol: "DL", prices: { "2": 110000, "10": 78000, "11": 90000, "15": 78000, "17": 70000, "18": 45000, "19": 78000, "20": 110000 } },
     { name: "Mẫn", phone: "", prices: { "11": 80000, "21": 35000 } },
     { name: "Bi", phone: "", prices: { "11": 76000, "21": 35000 } },
     { name: "Bảo", phone: "", prices: { "11": 85000, "21": 50000 } },
-    { name: "Mười Dũng", phone: "", prices: { "11": 85000 } }
+    { name: "Mười Dũng", phone: "", prices: { "11": 85000 } },
+    { name: "Đại Học", phone: "", symbol: "ĐH", prices: { "0": 90000, "1": 95000, "3": 160000, "2": 115000 } }
 ];
 
 // ========== DỮ LIỆU & GIÁ SỈ RIÊNG TỪNG KHÁCH ==========
@@ -1514,6 +1532,33 @@ function normalizeCustomerKey(name) {
 function getCustomerStorageKey(name) {
     const clean = (name || "Khách lẻ").trim() || "Khách lẻ";
     return normalizeCustomerKey(clean) || "khách lẻ";
+}
+
+// ===== KÍ HIỆU QUY ƯỚC GIÁ SỈ RIÊNG THEO KHÁCH =====
+// Kí hiệu ngắn để nhìn phát biết giá đang áp dụng là của khách sỉ nào.
+const CUSTOMER_SYMBOL_DEFAULTS = {
+    "di linh": "DL",
+    "huy": "HY",
+    "hường": "H",
+    "đại học": "ĐH"
+};
+
+function getCustomerSymbol(name) {
+    const key = normalizeCustomerKey(name);
+    const idx = findCustomerIndexByName(key);
+    if (idx !== -1 && customerList[idx] && customerList[idx].symbol) {
+        return customerList[idx].symbol;
+    }
+    return CUSTOMER_SYMBOL_DEFAULTS[key] || "";
+}
+
+function setCustomerSymbol(name, symbol) {
+    const idx = findCustomerIndexByName(name);
+    if (idx !== -1) {
+        customerList[idx].symbol = (symbol || "").trim().toUpperCase();
+        return true;
+    }
+    return false;
 }
 
 function rebuildCustomerInvoicesMap() {
@@ -1596,6 +1641,8 @@ function syncCustomerByTypedName({ updatePhone = true, persist = true } = {}) {
         if (updatePhone && phoneInput) {
             phoneInput.value = cust.phone || "";
         }
+        const symInput = document.getElementById("customerSymbol");
+        if (symInput) symInput.value = cust.symbol || getCustomerSymbol(cust.name) || "";
         applyCustomerPriceSheet(cust.name);
         renderProductRows();
         updateTotals();
@@ -1675,7 +1722,7 @@ function sanitizeCustomerList(rawList) {
                 }
             });
         }
-        out.push({ name, phone, prices: cleanPrices });
+        out.push({ name, phone, symbol: item.symbol || "", prices: cleanPrices });
     });
     return out;
 }
@@ -2114,14 +2161,16 @@ function exportCustomerRevenueReport() {
         txt += `${i + 1}. [${t.date || ""}] ${t.customer} - Hàng: ${formatNumber(t.totalMerch || 0)} ₫ - Đưa: ${formatNumber(t.paidAmount || 0)} ₫ - Nợ: ${formatNumber(t.debtAfter || 0)} ₫\n`;
         if (Array.isArray(t.items) && t.items.length) {
             txt += `     Chi tiết mặt hàng:\n`;
-            txt += `     Mã | Mặt hàng            | Khối lượng |    Đơn giá | Thành tiền\n`;
+            txt += `     Mã | Mặt hàng            | Khối lượng | Ký |    Đơn giá | Thành tiền\n`;
             t.items.forEach(it => {
                 const pid = it.productId !== undefined ? it.productId : (it.id ?? "-");
                 const line = it.lineTotal !== undefined ? it.lineTotal : ((it.quantity || 0) * (it.unitPrice || 0));
                 const unit = (it.unitPrice !== undefined && it.unitPrice !== null)
                     ? it.unitPrice
                     : ((it.quantity || 0) > 0 ? line / it.quantity : 0);
-                txt += `     ${pid} | ${(it.name || "?").padEnd(20)} | ${String(formatDecimal(it.quantity)).padStart(6)} kg | ${formatNumber(unit).padStart(10)} ₫ | ${formatNumber(line)} ₫\n`;
+                const sym = getCustomerSymbol(t.customer);
+                const symText = sym ? sym.padEnd(3) : " ".repeat(3);
+                txt += `     ${pid} | ${(it.name || "?").padEnd(20)} | ${String(formatDecimal(it.quantity)).padStart(6)} kg | ${symText} | ${formatNumber(unit).padStart(10)} ₫ | ${formatNumber(line)} ₫\n`;
             });
         }
     });
@@ -3157,6 +3206,21 @@ function updateDailyStats() {
     document.getElementById("dailyActualIncome").innerHTML = formatNumber(inc);
 }
 
+function priceSymbolBadge(pid) {
+    // Chỉ hiện kí hiệu khi đang bán sỉ / giá riêng cho khách có kí hiệu.
+    const custName = document.getElementById("customerName")?.value || "";
+    const custKey = normalizeCustomerKey(custName);
+    if (!custKey || custKey === "khách lẻ") return "";
+    const spec = getCustomerSpecificPrice(custName, pid);
+    const sym = getCustomerSymbol(custName);
+    if (!sym) return "";
+    // Nếu khách này có giá riêng cho sản phẩm thì gắn kí hiệu cạnh giá.
+    if (spec !== null && spec > 0) {
+        return ` <span class="sym-badge" title="Giá sỉ khách: ${custName}">${sym}</span>`;
+    }
+    return "";
+}
+
 function renderProductRows() {
     let tbody = document.getElementById("productRows");
     let h = "";
@@ -3168,7 +3232,7 @@ function renderProductRows() {
         h += `<tr>
             <td><select class="product-select" data-idx="${idx}">${MASTER_PRODUCTS.map((p, pIdx) => `<option value="${p.id}" ${r.productId === p.id ? 'selected' : ''}>${pIdx + 1}. ${p.name}</option>`).join('')}</select></td>
             <td><input type="text" class="qty-input" data-idx="${idx}" value="${formatDecimal(qty)}" style="text-align:right; width:100px;"></td>
-            <td>${currentPriceType === "custom" ? `<input type="text" class="price-custom" data-idx="${idx}" value="${formatNumber(customPrices[r.productId] !== undefined ? customPrices[r.productId] : price)}" style="text-align:right; width:120px;">` : `<div class="price-display">${formatNumber(price)} ₫</div>`}</td>
+            <td>${currentPriceType === "custom" ? `<input type="text" class="price-custom" data-idx="${idx}" value="${formatNumber(customPrices[r.productId] !== undefined ? customPrices[r.productId] : price)}" style="text-align:right; width:120px;">` : `<div class="price-display">${formatNumber(price)} ₫${priceSymbolBadge(r.productId)}</div>`}</td>
             <td><div class="total-money">${formatNumber(merchValue)} ₫</div></td>
             <td><input type="text" class="paid-input" data-idx="${idx}" value="${formatNumber(paid)}" style="text-align:right; width:120px;"></td>
         </tr>`;
@@ -3277,17 +3341,19 @@ function deleteTransactionById(id) {
 function saveCurrentCustomer() {
     let name = document.getElementById("customerName").value.trim();
     let phone = document.getElementById("customerPhone").value.trim();
+    let symbol = (document.getElementById("customerSymbol")?.value || "").trim().toUpperCase();
     if (!name || normalizeCustomerKey(name) === "khách lẻ") { alert("Vui lòng nhập tên khách hàng"); return; }
     let idx = findCustomerIndexByName(name);
     const nowStamp = new Date().toISOString();
     if (idx === -1) {
-        customerList.push({ name, phone, prices: {}, updatedAt: nowStamp });
+        customerList.push({ name, phone, symbol, prices: {}, updatedAt: nowStamp });
         idx = customerList.length - 1;
         updateCustomerDropdown(idx);
         saveData();
-        alert(`✅ Đã lưu khách hàng: ${name}`);
+        alert(`✅ Đã lưu khách hàng: ${name}${symbol ? ` (ký hiệu: ${symbol})` : ""}`);
     } else {
         if (phone) customerList[idx].phone = phone;
+        if (symbol) customerList[idx].symbol = symbol;
         customerList[idx].updatedAt = nowStamp;
         updateCustomerDropdown(idx);
         saveData();
@@ -3698,6 +3764,8 @@ document.getElementById("customerSelect").onchange = function () {
         if (cust) {
             document.getElementById("customerName").value = cust.name;
             document.getElementById("customerPhone").value = cust.phone || "";
+            const symField = document.getElementById("customerSymbol");
+            if (symField) symField.value = cust.symbol || getCustomerSymbol(cust.name) || "";
             const revSel = document.getElementById("revenueCustomerSelect");
             if (revSel) revSel.value = normalizeCustomerKey(cust.name);
             applyCustomerPriceSheet(cust.name);
@@ -3914,7 +3982,7 @@ function chatAppendCustomerReport(action) {
         grandDebt += t.debtAfter || 0;
         html += `<div style="margin-top:8px; font-weight:800; color:#1e3a8a;">#${idx + 1} • ${t.date || ""}</div>`;
         html += `<table style="width:100%; border-collapse:collapse; font-size:12px; margin-top:4px;">
-            <tr style="background:#e0e7ff;"><th style="padding:3px 4px; text-align:left;">Mã</th><th style="text-align:left;">Mặt hàng</th><th style="text-align:right;">KG</th><th style="text-align:right;">Đơn giá</th><th style="text-align:right;">Tiền</th></tr>`;
+            <tr style="background:#e0e7ff;"><th style="padding:3px 4px; text-align:left;">Mã</th><th style="text-align:left;">Mặt hàng</th><th style="text-align:right;">KG</th><th style="text-align:right;">Ký</th><th style="text-align:right;">Đơn giá</th><th style="text-align:right;">Tiền</th></tr>`;
         if (Array.isArray(t.items) && t.items.length) {
             t.items.forEach(it => {
                 const pid = it.productId !== undefined ? it.productId : (it.id ?? "-");
@@ -3922,10 +3990,11 @@ function chatAppendCustomerReport(action) {
                 const unit = (it.unitPrice !== undefined && it.unitPrice !== null)
                     ? it.unitPrice
                     : ((it.quantity || 0) > 0 ? line / it.quantity : 0);
-                html += `<tr><td style="padding:2px 4px;">${pid}</td><td>${it.name || "?"}</td><td style="text-align:right;">${formatDecimal(it.quantity)}</td><td style="text-align:right;">${formatNumber(unit)}₫</td><td style="text-align:right;">${formatNumber(line)}₫</td></tr>`;
+                const sym = getCustomerSymbol(action.customer || t.customer);
+                html += `<tr><td style="padding:2px 4px;">${pid}</td><td>${it.name || "?"}</td><td style="text-align:right;">${formatDecimal(it.quantity)}</td><td style="text-align:right;">${sym}</td><td style="text-align:right;">${formatNumber(unit)}₫</td><td style="text-align:right;">${formatNumber(line)}₫</td></tr>`;
             });
         } else {
-            html += `<tr><td colspan="5" style="color:#64748b;">(không có chi tiết mặt hàng)</td></tr>`;
+            html += `<tr><td colspan="6" style="color:#64748b;">(không có chi tiết mặt hàng)</td></tr>`;
         }
         html += `</table>`;
         html += `<div style="font-size:11.5px; color:#475569; margin-top:2px;">Đưa: ${formatNumber(t.paidAmount || 0)}₫ | Nợ còn: ${formatNumber(t.debtAfter || 0)}₫</div>`;
