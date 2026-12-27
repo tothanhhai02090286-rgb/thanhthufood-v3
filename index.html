@@ -3330,22 +3330,27 @@ function parseMonthlySalesText(text) {
     const dayRecords = [];
     const errors = [];
 
-    for (const line of lines) {
-        // Tiêu đề khách & tháng
-        let m = line.match(/Khách\s*:\s*(.+?)(?:\s*\|\s*Tháng\s*:\s*(\d{1,2})\s*[/\-]\s*(\d{4}))?/i);
+    // Chuẩn hóa để so khớp không phân biệt hoa/thường và thiếu dấu
+    const norm = s => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+
+    for (const rawLine of lines) {
+        const line = norm(rawLine);
+        // Tiêu đề khách: "Khách: Huy" hoặc "khach: huy"
+        let m = line.match(/khach\s*:\s*(.+?)(?:\s*\|\s*thang\s*:\s*(\d{1,2})\s*[/\-]\s*(\d{4}))?/);
         if (m && m[1]) {
-            customer = m[1].trim();
+            customer = rawLine.match(/:\s*(.+)/)?.[1].trim() || m[1].trim();
             if (m[2]) { month = String(parseInt(m[2], 10)).padStart(2, "0"); year = m[3]; }
             continue;
         }
-        m = line.match(/Tháng\s*:\s*(\d{1,2})\s*[/\-]\s*(\d{4})/i);
+        m = line.match(/thang\s*:\s*(\d{1,2})\s*[/\-]\s*(\d{4})/);
         if (m) { month = String(parseInt(m[1], 10)).padStart(2, "0"); year = m[2]; continue; }
-        // Dòng giá sỉ nội bộ: "Giá sỉ: Nách 90000 | Nạc 95000 ..."
-        m = line.match(/Giá\s*sỉ\s*:\s*(.+)/i);
+        // Dòng giá sỉ nội bộ: "Giá sỉ: ..." hoặc "gia si: ..."
+        m = line.match(/gia\s*si\s*:\s*(.+)/);
         if (m) {
-            m[1].split("|").forEach(seg => {
+            const rawRest = rawLine.substring(rawLine.search(/:\s*/) + 1);
+            rawRest.split("|").forEach(seg => {
                 const pm = seg.trim().match(/^(.*?)\s+([\d.,]+)\s*$/);
-                if (pm) inlinePrices[pm[1].trim().toLowerCase()] = parseNumber2(pm[2]);
+                if (pm) inlinePrices[norm(pm[1])] = parseNumber2(pm[2]);
             });
             continue;
         }
@@ -3385,8 +3390,11 @@ function parseNumber2(v) {
     return isNaN(n) ? 0 : n;
 }
 
+function normMonthly(s) {
+    return (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").trim();
+}
 function monthlyPriceFor(customer, pid, pname, inlinePrices) {
-    const low = (pname || "").toLowerCase();
+    const low = normMonthly(pname);
     if (inlinePrices[low] !== undefined) return inlinePrices[low];
     const spec = getCustomerSpecificPrice(customer, pid);
     if (spec !== null && spec > 0) return spec;
