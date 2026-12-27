@@ -1501,14 +1501,14 @@ const DEFAULT_CUSTOMERS_SEED = [
     { name: "Anh Em", phone: "", prices: {} },
     { name: "Anh Nam", phone: "", prices: {} },
     { name: "Bộ Đội", phone: "", prices: { "10": 80000, "11": 90000, "12": 80000, "13": 55000, "14": 80000 } },
-    { name: "Hường", phone: "", symbol: "H", prices: { "10": 85000 } },
-    { name: "Huy", phone: "", symbol: "HY", prices: { "11": 90000, "15": 85000, "16": 85000, "17": 70000 } },
-    { name: "Di Linh", phone: "", symbol: "DL", prices: { "2": 110000, "10": 78000, "11": 90000, "15": 78000, "17": 70000, "18": 45000, "19": 78000, "20": 110000 } },
+    { name: "Hường", phone: "", symbol: "H", prices: { "19": 90000 } },
+    { name: "Huy", phone: "", symbol: "HY", prices: { "15": 90000, "1": 95000, "17": 75000, "21": 60000 } },
+    { name: "Di Linh", phone: "", symbol: "DL", prices: { "19": 83000, "15": 83000, "18": 50000, "20": 115000, "1": 95000, "2": 115000, "17": 75000, "9": 125000, "3": 165000 } },
     { name: "Mẫn", phone: "", prices: { "11": 80000, "21": 35000 } },
     { name: "Bi", phone: "", prices: { "11": 76000, "21": 35000 } },
     { name: "Bảo", phone: "", prices: { "11": 85000, "21": 50000 } },
     { name: "Mười Dũng", phone: "", prices: { "11": 85000 } },
-    { name: "Đại Học", phone: "", symbol: "ĐH", prices: { "0": 90000, "1": 95000, "3": 160000, "2": 115000 } }
+    { name: "Đại Học", phone: "", symbol: "ĐH", prices: { "19": 90000, "11": 95000, "3": 160000, "2": 115000 } }
 ];
 
 // ========== DỮ LIỆU & GIÁ SỈ RIÊNG TỪNG KHÁCH ==========
@@ -1822,6 +1822,7 @@ function applyCustomersImportJson() {
                     customerList.push(inc);
                 } else {
                     if (inc.phone) customerList[existingIdx].phone = inc.phone;
+                    if (inc.symbol) customerList[existingIdx].symbol = inc.symbol;
                     customerList[existingIdx].prices = {
                         ...(customerList[existingIdx].prices || {}),
                         ...inc.prices
