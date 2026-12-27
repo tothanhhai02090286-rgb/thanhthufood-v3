@@ -8,6 +8,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <title>Thanh Thư Food v3 - AI Ảnh &amp; Giọng Nói</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -594,6 +595,37 @@
             margin: 4px 0 12px; font-size: 13.5px; font-weight: 500; background: #fff;
         }
         .chat-config-content select:focus, .chat-config-content input:focus { border-color: #2563eb; outline: none; }
+    /* ===== TAB NAV (fix cuộn dài) ===== */
+    .tab-nav {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        display: flex;
+        gap: 4px;
+        background: #fff;
+        border-bottom: 2px solid #e2e8f0;
+        padding: 8px 10px;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+    }
+    .tab-btn {
+        flex: 1 0 auto;
+        min-width: 96px;
+        border: none;
+        background: #f1f5f9;
+        color: #475569;
+        padding: 10px 12px;
+        border-radius: 12px;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all .15s;
+    }
+    .tab-btn:hover { background: #e2e8f0; }
+    .tab-btn.active { background: #1e3a8a; color: #fff; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
     </style>
 </head>
 <body>
@@ -858,7 +890,13 @@ Giá sỉ: Nách 90000 | Nạc 95000 | Tai 75000
         </div>
     </div>
 
-    <div class="grid-2cols">
+    <div class="tab-nav" id="tabNav">
+        <button type="button" class="tab-btn active" data-tab="ban">🛒 Bán hàng</button>
+        <button type="button" class="tab-btn" data-tab="bc">📈 Báo cáo</button>
+        <button type="button" class="tab-btn" data-tab="ls">📜 Lịch sử</button>
+    </div>
+
+    <div class="grid-2cols tab-pane active" data-tab="ban">
         <div class="card">
             <div class="card-title">📋 THÔNG TIN HÓA ĐƠN</div>
             <div class="customer-row">
@@ -932,7 +970,7 @@ Giá sỉ: Nách 90000 | Nạc 95000 | Tai 75000
         </div>
     </div>
 
-    <div class="card card-full">
+    <div class="card card-full tab-pane" data-tab="ban">
         <div class="card-title">🛒 DANH SÁCH MẶT HÀNG HÔM NAY</div>
         <div class="table-wrapper">
             <table class="products-table">
@@ -946,7 +984,7 @@ Giá sỉ: Nách 90000 | Nạc 95000 | Tai 75000
         </div>
     </div>
 
-    <div class="daily-summary-card">
+    <div class="daily-summary-card tab-pane" data-tab="ban">
         <div>
             <div style="font-weight:800; font-size:18px;">📅 TỔNG KẾT HÔM NAY</div>
             <div class="daily-stats">
@@ -961,13 +999,13 @@ Giá sỉ: Nách 90000 | Nạc 95000 | Tai 75000
         </div>
     </div>
 
-    <div class="total-card">
+    <div class="total-card tab-pane" data-tab="ban">
         <div>💰 TỔNG TIỀN KHÁCH ĐƯA HÔM NAY</div>
         <div class="total-amount" id="finalTotalFooter">0 ₫</div>
     </div>
 
     <!-- Tính doanh thu 1 khách hàng theo khoảng ngày -->
-    <div class="card card-full">
+    <div class="card card-full tab-pane" data-tab="bc">
         <div class="card-title">📈 DOANH THU KHÁCH HÀNG THEO KHOẢNG NGÀY</div>
         <div class="revenue-box">
             <div class="revenue-controls">
@@ -985,9 +1023,23 @@ Giá sỉ: Nách 90000 | Nạc 95000 | Tai 75000
                 </div>
             </div>
 
+            <!-- Mục chọn mặt hàng (nhiều mã) -->
+            <div style="border:1px solid #e2e8f0; border-radius:12px; padding:10px; margin-bottom:10px; background:#f8fafc;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                    <label style="font-weight:700; font-size:13px; color:#0f172a;">📦 Mặt hàng (bỏ trống = tất cả):</label>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary" id="revSelAllBtn" style="padding:5px 10px; font-size:12px;">☑️ Chọn tất cả</button>
+                        <button type="button" class="btn btn-secondary" id="revSelNoneBtn" style="padding:5px 10px; font-size:12px;">⬜ Bỏ chọn</button>
+                    </div>
+                </div>
+                <input type="text" id="revProductSearch" placeholder="Tìm mặt hàng..." style="width:100%; padding:8px 10px; border-radius:10px; border:1.5px solid #cbd5e1; font-size:13px; margin-bottom:6px;">
+                <div id="revProductCheckboxes" style="max-height:140px; overflow-y:auto; display:flex; flex-wrap:wrap; gap:6px;"></div>
+            </div>
+
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
                 <button type="button" class="btn btn-info" id="calcRevenueBtn" style="flex:0 0 auto; padding:9px 16px;">📊 Tính doanh thu</button>
                 <button type="button" class="btn btn-secondary" id="exportRevenueReportBtn" style="flex:0 0 auto; padding:9px 16px;">📋 Xuất báo cáo khách</button>
+                <button type="button" class="btn btn-primary" id="exportRevenueExcelBtn" style="flex:0 0 auto; padding:9px 16px;">📥 Xuất Excel</button>
             </div>
 
             <div class="revenue-summary-grid">
@@ -1009,7 +1061,7 @@ Giá sỉ: Nách 90000 | Nạc 95000 | Tai 75000
         </div>
     </div>
 
-    <div class="card card-full">
+    <div class="card card-full tab-pane" data-tab="ls">
         <div class="card-title">📜 LỊCH SỬ GIAO DỊCH (LƯU RIÊNG TỪNG KHÁCH)</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center;">
             <label style="font-size:12px; font-weight:700; color:#334155;">Lọc theo khách:</label>
@@ -2126,16 +2178,85 @@ function getFilteredRevenueTransactions() {
     });
 }
 
+// ========== CHỌN MẶT HÀNG (nhiều mã) CHO BÁO CÁO KHÁCH ==========
+let revSelectedPids = null; // null = tất cả
+
+function getRevProductOptions(matched) {
+    const map = {};
+    matched.forEach(t => {
+        (t.items || []).forEach(it => {
+            const pid = it.productId !== undefined ? it.productId : (it.id ?? "");
+            const key = String(pid);
+            if (!map[key]) map[key] = { pid, name: it.name || ("SP " + pid), count: 0 };
+            map[key].count += Number(it.quantity) || 0;
+        });
+    });
+    return Object.keys(map)
+        .sort((a, b) => (map[a].name || "").localeCompare(map[b].name || "", "vi"))
+        .map(k => map[k]);
+}
+
+function renderRevProductCheckboxes() {
+    const container = document.getElementById("revProductCheckboxes");
+    if (!container) return;
+    const search = (document.getElementById("revProductSearch")?.value || "").toLowerCase().trim();
+    const matched = getFilteredRevenueTransactions();
+    const opts = getRevProductOptions(matched);
+    const selFull = revSelectedPids === null;
+    container.innerHTML = "";
+    if (!opts.length) {
+        container.innerHTML = '<span style="font-size:12px; color:#94a3b8;">Không có mặt hàng nào trong kỳ.</span>';
+        return;
+    }
+    opts.forEach(o => {
+        const label = (o.name || "").toLowerCase();
+        if (search && !label.includes(search) && !String(o.pid).toLowerCase().includes(search)) return;
+        const checked = selFull || (Array.isArray(revSelectedPids) && revSelectedPids.includes(String(o.pid)));
+        const cb = document.createElement("label");
+        cb.style.cssText = "display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:4px 10px;font-size:12px;cursor:pointer;";
+        cb.innerHTML = `<input type="checkbox" value="${o.pid}" ${checked ? "checked" : ""}> ${o.name}`;
+        cb.querySelector("input").addEventListener("change", e => {
+            if (revSelectedPids === null) revSelectedPids = opts.map(x => String(x.pid));
+            const set = new Set(revSelectedPids);
+            if (e.target.checked) set.add(String(o.pid)); else set.delete(String(o.pid));
+            revSelectedPids = Array.from(set);
+            if (set.size >= opts.length) revSelectedPids = null; // đã chọn hết -> tất cả
+        });
+        container.appendChild(cb);
+    });
+}
+
+function getSelectedRevPidSet() {
+    if (revSelectedPids === null) return null; // tất cả
+    return new Set(revSelectedPids);
+}
+
+function revItemPid(it) {
+    return it.productId !== undefined ? String(it.productId) : String(it.id ?? "");
+}
+
 function calculateCustomerRevenueRange() {
     const matched = getFilteredRevenueTransactions();
+    renderRevProductCheckboxes();
+    const pidSet = getSelectedRevPidSet();
+
+    // Nếu có lọc mã, tính tổng theo các mã đã chọn
     let totalMerch = 0;
     let totalPaid = 0;
     let totalDebt = 0;
 
     matched.forEach(t => {
-        totalMerch += Number(t.totalMerch) || 0;
-        totalPaid += Number(t.paidAmount) || 0;
-        totalDebt += Number(t.debtAfter) || 0;
+        if (pidSet) {
+            const filtered = (t.items || []).filter(it => pidSet.has(revItemPid(it)));
+            const merch = filtered.reduce((a, it) => a + (Number(it.lineTotal) || Number(it.quantity || 0) * Number(it.unitPrice || 0) || 0), 0);
+            totalMerch += merch;
+            totalPaid += Math.min(Number(t.paidAmount) || 0, merch);
+            totalDebt += merch - Math.min(Number(t.paidAmount) || 0, merch);
+        } else {
+            totalMerch += Number(t.totalMerch) || 0;
+            totalPaid += Number(t.paidAmount) || 0;
+            totalDebt += Number(t.debtAfter) || 0;
+        }
     });
 
     document.getElementById("revRangeMerch").innerText = formatNumber(totalMerch) + " ₫";
@@ -2151,9 +2272,9 @@ function calculateCustomerRevenueRange() {
     }
 
     listEl.innerHTML = matched.map(t => {
-        const itemsText = Array.isArray(t.items) && t.items.length
-            ? t.items.map(it => `${it.name}: ${formatDecimal(it.quantity)}kg`).join(", ")
-            : "";
+        let items = Array.isArray(t.items) ? t.items : [];
+        if (pidSet) items = items.filter(it => pidSet.has(revItemPid(it)));
+        const itemsText = items.length ? items.map(it => `${it.name}: ${formatDecimal(it.quantity)}kg`).join(", ") : "";
         return `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; margin-bottom:6px;">
             <div style="display:flex; justify-content:space-between; font-weight:700; color:#0f172a;">
                 <span>🧾 ${t.customer} (${t.date || ""})</span>
@@ -2171,6 +2292,7 @@ function exportCustomerRevenueReport() {
     const fromYmd = document.getElementById("revenueFromDate")?.value || "Đầu kỳ";
     const toYmd = document.getElementById("revenueToDate")?.value || "Hiện tại";
     const matched = getFilteredRevenueTransactions();
+    const pidSet = getSelectedRevPidSet();
 
     let totalMerch = 0, totalPaid = 0, totalDebt = 0;
     matched.forEach(t => {
@@ -2184,12 +2306,14 @@ function exportCustomerRevenueReport() {
     txt += `Khách đã đưa (thực thu): ${formatNumber(totalPaid)} ₫\n`;
     txt += `Công nợ còn lại: ${formatNumber(totalDebt)} ₫\n--------------------------------\n`;
     matched.forEach((t, i) => {
+        let items = Array.isArray(t.items) ? t.items : [];
+        if (pidSet) items = items.filter(it => pidSet.has(revItemPid(it)));
         txt += `${i + 1}. [${t.date || ""}] ${t.customer} - Hàng: ${formatNumber(t.totalMerch || 0)} ₫ - Đưa: ${formatNumber(t.paidAmount || 0)} ₫ - Nợ: ${formatNumber(t.debtAfter || 0)} ₫\n`;
-        if (Array.isArray(t.items) && t.items.length) {
+        if (items.length) {
             txt += `     Chi tiết mặt hàng:\n`;
             txt += `     Mã | Mặt hàng            | Khối lượng | Ký |    Đơn giá | Thành tiền\n`;
-            t.items.forEach(it => {
-                const pid = it.productId !== undefined ? it.productId : (it.id ?? "-");
+            items.forEach(it => {
+                const pid = revItemPid(it);
                 const line = it.lineTotal !== undefined ? it.lineTotal : ((it.quantity || 0) * (it.unitPrice || 0));
                 const unit = (it.unitPrice !== undefined && it.unitPrice !== null)
                     ? it.unitPrice
@@ -2204,6 +2328,49 @@ function exportCustomerRevenueReport() {
     document.getElementById("modalTitle").innerText = "📈 BÁO CÁO DOANH THU KHÁCH HÀNG";
     document.getElementById("exportTextarea").value = txt;
     document.getElementById("exportModal").style.display = "flex";
+}
+
+function exportCustomerRevenueExcel() {
+    const custSel = document.getElementById("revenueCustomerSelect");
+    const custLabel = custSel?.options[custSel.selectedIndex]?.text || "Tất cả khách hàng";
+    const fromYmd = document.getElementById("revenueFromDate")?.value || "Đầu kỳ";
+    const toYmd = document.getElementById("revenueToDate")?.value || "Hiện tại";
+    const matched = getFilteredRevenueTransactions();
+    const pidSet = getSelectedRevPidSet();
+
+    // Sheet 1: chi tiết theo ngày
+    const detailRows = [["Ngày", "Khách", "Mã", "Mặt hàng", "Khối lượng (kg)", "Đơn giá", "Thành tiền"]];
+    const agg = {};
+    matched.forEach(t => {
+        let items = Array.isArray(t.items) ? t.items : [];
+        if (pidSet) items = items.filter(it => pidSet.has(revItemPid(it)));
+        items.forEach(it => {
+            const pid = revItemPid(it);
+            const line = Number(it.lineTotal) || Number(it.quantity || 0) * Number(it.unitPrice || 0) || 0;
+            const unit = Number(it.unitPrice) || (Number(it.quantity) ? line / Number(it.quantity) : 0);
+            const qty = Number(it.quantity) || 0;
+            detailRows.push([(t.date || ""), (t.customer || ""), pid, (it.name || ""), qty, unit, line]);
+            const k = String(pid);
+            if (!agg[k]) agg[k] = { pid, name: it.name || ("SP " + pid), qty: 0, line: 0 };
+            agg[k].qty += qty;
+            agg[k].line += line;
+        });
+    });
+
+    // Sheet 2: tổng hợp theo mã
+    const aggRows = [["Mã", "Mặt hàng", "Tổng khối lượng (kg)", "Thành tiền"]];
+    Object.keys(agg).sort().forEach(k => {
+        aggRows.push([agg[k].pid, agg[k].name, agg[k].qty, agg[k].line]);
+    });
+
+    const wb = XLSX.utils.book_new();
+    const wsDetail = XLSX.utils.aoa_to_sheet(detailRows);
+    const wsAgg = XLSX.utils.aoa_to_sheet(aggRows);
+    XLSX.utils.book_append_sheet(wb, wsDetail, "Chi tiết theo ngày");
+    XLSX.utils.book_append_sheet(wb, wsAgg, "Tổng hợp theo mã");
+
+    const fname = `DoanhThu_${custLabel.replace(/[^\w]+/g, "_")}_${fromYmd}_${toYmd}.xlsx`;
+    XLSX.writeFile(wb, fname);
 }
 
 // ========== CẤU HÌNH AI ==========
@@ -3900,9 +4067,13 @@ document.getElementById("pullDriveBtn").onclick = () => pullDataFromGoogleDrive(
 
 document.getElementById("calcRevenueBtn").onclick = calculateCustomerRevenueRange;
 document.getElementById("exportRevenueReportBtn").onclick = exportCustomerRevenueReport;
+document.getElementById("exportRevenueExcelBtn").onclick = exportCustomerRevenueExcel;
 document.getElementById("revenueCustomerSelect").onchange = calculateCustomerRevenueRange;
 document.getElementById("revenueFromDate").onchange = calculateCustomerRevenueRange;
 document.getElementById("revenueToDate").onchange = calculateCustomerRevenueRange;
+document.getElementById("revSelAllBtn").onclick = () => { revSelectedPids = null; renderRevProductCheckboxes(); calculateCustomerRevenueRange(); };
+document.getElementById("revSelNoneBtn").onclick = () => { revSelectedPids = []; renderRevProductCheckboxes(); calculateCustomerRevenueRange(); };
+document.getElementById("revProductSearch").addEventListener("input", () => renderRevProductCheckboxes());
 document.getElementById("historyCustomerFilter").onchange = renderHistory;
 
 document.getElementById("openAiBtn").onclick = () => openAiModal("image");
@@ -4481,6 +4652,22 @@ function saveChatConfig() {
         ch.onclick = function () { var i = document.getElementById("chatInput"); if (i) i.value = ch.dataset.q; chatSend(); };
     });
     chatAddMsg("Chào bạn! 👋 Mình là trợ lý AI của cửa hàng. Mình giúp được: hỏi giá, xem nợ khách, doanh thu, gợi ý đơn sót, và ghi đơn giúp bạn. Bạn có thể **gõ** hoặc bấm **nút 🎤 để nói lệnh**. Thử hỏi mình nhé!", "bot");
+
+    // ===== TAB NAV (Bán hàng / Báo cáo / Lịch sử) =====
+    function switchMainTab(tab) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.dataset.tab === tab));
+        // Khi vào Báo cáo, tự render dữ liệu nếu đã chọn khách
+        if (tab === 'bc') {
+            const rs = document.getElementById('revenueCustomerSelect');
+            if (rs && rs.value) {
+                try { calculateCustomerRevenueRange(); } catch (e) {}
+            }
+        }
+    }
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchMainTab(btn.dataset.tab));
+    });
 
     // Service Worker for PWA
     if ('serviceWorker' in navigator) {
