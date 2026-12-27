@@ -1040,7 +1040,6 @@ Giá sỉ: Nách 90000 | Nạc 95000 | Tai 75000
                 <button type="button" class="btn btn-info" id="calcRevenueBtn" style="flex:0 0 auto; padding:9px 16px;">📊 Tính doanh thu</button>
                 <button type="button" class="btn btn-secondary" id="exportRevenueReportBtn" style="flex:0 0 auto; padding:9px 16px;">📋 Xuất báo cáo khách</button>
                 <button type="button" class="btn btn-primary" id="exportRevenueExcelBtn" style="flex:0 0 auto; padding:9px 16px;">📥 Xuất Excel</button>
-                <button type="button" class="btn btn-success" id="exportRevenueSelectedBtn" style="flex:0 0 auto; padding:9px 16px;">📊 Xuất cho mã đã chọn</button>
             </div>
 
             <div class="revenue-summary-grid">
@@ -2313,7 +2312,6 @@ function exportCustomerRevenueReport() {
         if (items.length) {
             txt += `     Chi tiết mặt hàng:\n`;
             txt += `     Mã | Mặt hàng            | Khối lượng | Ký |    Đơn giá | Thành tiền\n`;
-            let subQty = 0, subLine = 0;
             items.forEach(it => {
                 const pid = revItemPid(it);
                 const line = it.lineTotal !== undefined ? it.lineTotal : ((it.quantity || 0) * (it.unitPrice || 0));
@@ -2323,11 +2321,7 @@ function exportCustomerRevenueReport() {
                 const sym = getCustomerSymbol(t.customer);
                 const symText = sym ? sym.padEnd(3) : " ".repeat(3);
                 txt += `     ${pid} | ${(it.name || "?").padEnd(20)} | ${String(formatDecimal(it.quantity)).padStart(6)} kg | ${symText} | ${formatNumber(unit).padStart(10)} ₫ | ${formatNumber(line)} ₫\n`;
-                subQty += Number(it.quantity || 0);
-                subLine += Number(line || 0);
             });
-            txt += `     ------------------------------------------------------------------------\n`;
-            txt += `     TỔNG CỘNG HÓA ĐƠN: ${formatDecimal(subQty)} kg | Thành tiền: ${formatNumber(subLine)} ₫\n`;
         }
     });
 
@@ -2347,7 +2341,6 @@ function exportCustomerRevenueExcel() {
     // Sheet 1: chi tiết theo ngày
     const detailRows = [["Ngày", "Khách", "Mã", "Mặt hàng", "Khối lượng (kg)", "Đơn giá", "Thành tiền"]];
     const agg = {};
-    let totalDetailQty = 0, totalDetailLine = 0;
     matched.forEach(t => {
         let items = Array.isArray(t.items) ? t.items : [];
         if (pidSet) items = items.filter(it => pidSet.has(revItemPid(it)));
@@ -2357,29 +2350,18 @@ function exportCustomerRevenueExcel() {
             const unit = Number(it.unitPrice) || (Number(it.quantity) ? line / Number(it.quantity) : 0);
             const qty = Number(it.quantity) || 0;
             detailRows.push([(t.date || ""), (t.customer || ""), pid, (it.name || ""), qty, unit, line]);
-            totalDetailQty += qty;
-            totalDetailLine += line;
             const k = String(pid);
             if (!agg[k]) agg[k] = { pid, name: it.name || ("SP " + pid), qty: 0, line: 0 };
             agg[k].qty += qty;
             agg[k].line += line;
         });
     });
-    if (detailRows.length > 1) {
-        detailRows.push(["TỔNG CỘNG", "", "", "", totalDetailQty, "", totalDetailLine]);
-    }
 
     // Sheet 2: tổng hợp theo mã
     const aggRows = [["Mã", "Mặt hàng", "Tổng khối lượng (kg)", "Thành tiền"]];
-    let totalAggQty = 0, totalAggLine = 0;
     Object.keys(agg).sort().forEach(k => {
         aggRows.push([agg[k].pid, agg[k].name, agg[k].qty, agg[k].line]);
-        totalAggQty += agg[k].qty;
-        totalAggLine += agg[k].line;
     });
-    if (aggRows.length > 1) {
-        aggRows.push(["TỔNG CỘNG", "", totalAggQty, totalAggLine]);
-    }
 
     const wb = XLSX.utils.book_new();
     const wsDetail = XLSX.utils.aoa_to_sheet(detailRows);
@@ -2389,62 +2371,6 @@ function exportCustomerRevenueExcel() {
 
     const fname = `DoanhThu_${custLabel.replace(/[^\w]+/g, "_")}_${fromYmd}_${toYmd}.xlsx`;
     XLSX.writeFile(wb, fname);
-}
-
-function exportRevenueSelectedReport() {
-    const custSel = document.getElementById("revenueCustomerSelect");
-    const custLabel = custSel?.options[custSel.selectedIndex]?.text || "Tất cả khách hàng";
-    const fromYmd = document.getElementById("revenueFromDate")?.value || "Đầu kỳ";
-    const toYmd = document.getElementById("revenueToDate")?.value || "Hiện tại";
-    const matched = getFilteredRevenueTransactions();
-    const pidSet = getSelectedRevPidSet(); // returns Set of selected PIDs from checkboxes
-
-    let totalMerch = 0, totalPaid = 0, totalDebt = 0;
-    let selectedRows = [];
-
-    matched.forEach(t => {
-        let items = Array.isArray(t.items) ? t.items : [];
-        // Filter items: only keep those with PID in selected set (or all if no selection)
-        if (pidSet && pidSet.size > 0) {
-            items = items.filter(it => pidSet.has(revItemPid(it)));
-        }
-        let tMerch = 0, tPaid = 0, tDebt = 0;
-        let tItems = [];
-        items.forEach(it => {
-            const line = Number(it.lineTotal) || Number(it.quantity || 0) * Number(it.unitPrice || 0) || 0;
-            const unit = Number(it.unitPrice) || (Number(it.quantity) ? line / Number(it.quantity) : 0);
-            const qty = Number(it.quantity) || 0;
-            tMerch += Number(t.totalMerch || 0) || 0; // careful: t.totalMerch may be for all items
-            tPaid += Number(t.paidAmount || 0) || 0;
-            tDebt += Number(t.debtAfter || 0) || 0;
-            tItems.push({ pid: revItemPid(it), name: it.name || "?", quantity: qty, unitPrice: unit, lineTotal: line });
-            totalMerch += line;
-            totalPaid += Number(t.paidAmount || 0) || 0;
-            totalDebt += Number(t.debtAfter || 0) || 0;
-        });
-        // Build text rows for selected items
-        tItems.forEach((it, i) => {
-            selectedRows.push(`${i + 1}. [${t.date || ""}] ${t.customer} - ${it.pid} - ${it.name || ""} | KG: ${formatDecimal(it.quantity)} | Đơn giá: ${formatNumber(it.unitPrice)} ₫ | Thành tiền: ${formatNumber(it.lineTotal)} ₫`);
-        });
-    });
-
-    // Build report text
-    let txt = `BÁO CÁO DOANH THU KHÁCH (CHỌN MÃ) - ${custLabel}\n================================\nKhách: ${custLabel}\nTừ ngày: ${fromYmd}  ->  Đến ngày: ${toYmd}\n--------------------------------\n`;
-    txt += `Tổng doanh thu (tiền hàng): ${formatNumber(totalMerch)} ₫\n`;
-    txt += `Khách đã đưa (thực thu): ${formatNumber(totalPaid)} ₫\n`;
-    txt += `Công nợ còn lại: ${formatNumber(totalDebt)} ₫\n--------------------------------\n`;
-
-    if (selectedRows.length > 0) {
-        txt += `DANH SÁCH MÃ ĐÃ CHỌN (${selectedRows.length} dòng):\n`;
-        selectedRows.forEach(r => txt += r + "\n");
-    } else {
-        txt += `Không có mặt hàng nào khớp với mã đã chọn.\n`;
-    }
-    txt += `--------------------------------\n`;
-
-    document.getElementById("modalTitle").innerText = "📊 BÁO CÁO DOANH THU CHỌN MÃ";
-    document.getElementById("exportTextarea").value = txt;
-    document.getElementById("exportModal").style.display = "flex";
 }
 
 // ========== CẤU HÌNH AI ==========
@@ -4141,11 +4067,10 @@ document.getElementById("pullDriveBtn").onclick = () => pullDataFromGoogleDrive(
 
 document.getElementById("calcRevenueBtn").onclick = calculateCustomerRevenueRange;
 document.getElementById("exportRevenueReportBtn").onclick = exportCustomerRevenueReport;
-\document.getElementById("exportRevenueExcelBtn").onclick = exportCustomerRevenueExcel;
+document.getElementById("exportRevenueExcelBtn").onclick = exportCustomerRevenueExcel;
 document.getElementById("revenueCustomerSelect").onchange = calculateCustomerRevenueRange;
 document.getElementById("revenueFromDate").onchange = calculateCustomerRevenueRange;
 document.getElementById("revenueToDate").onchange = calculateCustomerRevenueRange;
-document.getElementById("exportRevenueSelectedBtn").onclick = exportRevenueSelectedReport;
 document.getElementById("revSelAllBtn").onclick = () => { revSelectedPids = null; renderRevProductCheckboxes(); calculateCustomerRevenueRange(); };
 document.getElementById("revSelNoneBtn").onclick = () => { revSelectedPids = []; renderRevProductCheckboxes(); calculateCustomerRevenueRange(); };
 document.getElementById("revProductSearch").addEventListener("input", () => renderRevProductCheckboxes());
