@@ -3354,12 +3354,12 @@ function parseMonthlySalesText(text) {
             });
             continue;
         }
-        // Dòng dữ liệu ngày: "01/12: Nách 74, Nạc 6"
-        m = line.match(/^(\d{1,2})\s*[/\-]\s*(\d{1,2})\s*:\s*(.+)$/);
+        // Dòng dữ liệu ngày: "01/12: ..." hoặc "01/12/2026: ..."
+        m = line.match(/^(\d{1,2})\s*[/\-]\s*(\d{1,2})(?:\s*[/\-]\s*(\d{4}))?\s*:\s*(.+)$/);
         if (m) {
             const day = String(parseInt(m[1], 10)).padStart(2, "0");
-            const mon = month || String(parseInt(m[2], 10)).padStart(2, "0");
-            const yr = year || new Date().getFullYear();
+            const mon = String(parseInt(m[2], 10)).padStart(2, "0");
+            const yr = m[3] || year || new Date().getFullYear();
             const items = [];
             m[3].split(",").forEach(seg => {
                 seg = seg.trim();
