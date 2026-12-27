@@ -3335,16 +3335,27 @@ function parseMonthlySalesText(text) {
 
     for (const rawLine of lines) {
         const line = norm(rawLine);
-        // Tiêu đề khách: "Khách: Huy" hoặc "khach: huy"
-        let m = line.match(/khach\s*:\s*(.+?)(?:\s*\|\s*thang\s*:\s*(\d{1,2})\s*[/\-]\s*(\d{4}))?/);
-        if (m && m[1]) {
-            customer = rawLine.match(/:\s*(.+)/)?.[1].trim() || m[1].trim();
-            if (m[2]) { month = String(parseInt(m[2], 10)).padStart(2, "0"); year = m[3]; }
+
+        // ----- Dòng tiêu đề khách: "Khách: Huy" (có thể kèm "| Tháng: MM/YYYY") -----
+        if (line.includes("khach")) {
+            const parts = rawLine.split("|");
+            const first = parts[0] || "";
+            // Khách: lấy phần sau dấu hai chấm
+            const cm = first.match(/:\s*(.+)/);
+            if (cm && cm[1].trim()) customer = cm[1].trim();
+            // Tháng: quét trong các segment còn lại (và cả segment đầu nếu có)
+            for (const part of [first, ...parts.slice(1)]) {
+                const tm = norm(part).match(/thang\s*:\s*(\d{1,2})\s*[/\-]\s*(\d{4})/);
+                if (tm) { month = String(parseInt(tm[1], 10)).padStart(2, "0"); year = tm[2]; }
+            }
             continue;
         }
-        m = line.match(/thang\s*:\s*(\d{1,2})\s*[/\-]\s*(\d{4})/);
+
+        // ----- Dòng tháng riêng: "Tháng: 12/2026" -----
+        let m = line.match(/thang\s*:\s*(\d{1,2})\s*[/\-]\s*(\d{4})/);
         if (m) { month = String(parseInt(m[1], 10)).padStart(2, "0"); year = m[2]; continue; }
-        // Dòng giá sỉ nội bộ: "Giá sỉ: ..." hoặc "gia si: ..."
+
+        // ----- Dòng giá sỉ nội bộ: "Giá sỉ: Nách 90000 | ..." -----
         m = line.match(/gia\s*si\s*:\s*(.+)/);
         if (m) {
             const rawRest = rawLine.substring(rawLine.search(/:\s*/) + 1);
@@ -3354,14 +3365,16 @@ function parseMonthlySalesText(text) {
             });
             continue;
         }
-        // Dòng dữ liệu ngày: "01/12: ..." hoặc "01/12/2026: ..."
+
+        // ----- Dòng dữ liệu ngày: "01/12: ..." hoặc "01/12/2026: ..." -----
         m = line.match(/^(\d{1,2})\s*[/\-]\s*(\d{1,2})(?:\s*[/\-]\s*(\d{4}))?\s*:\s*(.+)$/);
         if (m) {
             const day = String(parseInt(m[1], 10)).padStart(2, "0");
             const mon = String(parseInt(m[2], 10)).padStart(2, "0");
             const yr = m[3] || year || new Date().getFullYear();
+            const rest = m[4];
             const items = [];
-            m[3].split(",").forEach(seg => {
+            rest.split(",").forEach(seg => {
                 seg = seg.trim();
                 if (!seg) return;
                 const im = seg.match(/^(.*?)\s+([\d.,]+)\s*$/);
