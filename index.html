@@ -726,7 +726,11 @@ Giá sỉ: Nách 90000 | Nạc 95000 | Tai 75000
 01/12: Nách 74
 02/12: Nách 67, Nạc 6
 ...</pre>
-                Mỗi dòng: <code>ngày/tháng: Mã 1 khối lượng, Mã 2 khối lượng</code>. Kí hiệu (DL/HY/H...) và giá sỉ lấy theo khách đã lưu.
+                Mỗi dòng: <code>ngày/tháng: Mã 1 khối lượng, Mã 2 khối lượng</code>. Giá lấy theo <b>bảng giá sỉ riêng của khách</b> (ưu tiên số 1); mã nào khách chưa có giá thì mới dùng dòng <code>Giá sỉ:</code> trong file, rồi cuối cùng là giá sỉ chung.
+            </div>
+            <div id="monthlyCustomerPickBox" style="margin-top:8px; text-align:left; font-size:12px;">
+                <label style="font-weight:700; display:block; margin-bottom:4px;">👤 Chọn khách hàng nhanh (bỏ trống = lấy theo dòng <code>Khách:</code> trong dữ liệu):</label>
+                <select id="monthlyCustomerSelect" style="width:100%; padding:9px 10px; border-radius:12px; border:1.5px solid #cbd5e1; font-weight:600; background:#fff;"></select>
             </div>
             <textarea class="json-io-textarea" id="monthlyInput" style="min-height:200px;" placeholder="Dán dữ liệu tháng vào đây..."></textarea>
             <div id="monthlyPreview" style="margin-top:10px; text-align:left;"></div>
@@ -1589,7 +1593,7 @@ const DEFAULT_CUSTOMERS_SEED = [
     { name: "Bộ Đội", phone: "", prices: { "10": 80000, "11": 90000, "12": 80000, "13": 55000, "14": 80000 } },
     { name: "Hường", phone: "", symbol: "H", prices: { "19": 90000 } },
     { name: "Huy", phone: "", symbol: "HY", prices: { "15": 90000, "1": 95000, "17": 75000, "21": 60000 } },
-    { name: "Di Linh", phone: "", symbol: "DL", prices: { "19": 83000, "15": 83000, "18": 50000, "20": 115000, "1": 95000, "2": 115000, "17": 75000, "9": 125000, "3": 165000 } },
+    { name: "Di Linh", phone: "", symbol: "DL", prices: { "19": 83000, "15": 83000, "18": 50000, "20": 115000, "1": 95000, "11": 95000, "2": 115000, "17": 75000, "9": 125000, "3": 165000 } },
     { name: "Mẫn", phone: "", prices: { "11": 80000, "21": 35000 } },
     { name: "Bi", phone: "", prices: { "11": 76000, "21": 35000 } },
     { name: "Bảo", phone: "", prices: { "11": 85000, "21": 50000 } },
@@ -1673,8 +1677,10 @@ function getCustomerSpecificPrice(custName, pid) {
     if (idx === -1) return null;
     const cust = customerList[idx];
     if (!cust || !cust.prices) return null;
-    const val = cust.prices[pid];
-    return typeof val === "number" && val > 0 ? val : null;
+    const raw = cust.prices[pid];
+    if (raw === undefined || raw === null || raw === "") return null;
+    const val = typeof raw === "number" ? raw : parseVNNumber(raw);
+    return val > 0 ? val : null;
 }
 
 function setCustomerSpecificPrice(custName, pid, price) {
@@ -3367,6 +3373,22 @@ function applyAIToTable() {
     document.getElementById("applyModeBox").style.display = "none";
 }
 
+// ===== SỬA GIÁ SỈ RIÊNG KHÁCH DI LINH (chạy 1 lần trên thiết bị) =====
+function applyOneTimeCustomerPriceFix() {
+    try {
+        if (localStorage.getItem("tt_fix_dilinh_95000_v1")) return;
+        const idx = findCustomerIndexByName("Di Linh");
+        if (idx === -1) return;
+        const c = customerList[idx];
+        if (!c.prices || typeof c.prices !== "object") c.prices = {};
+        c.prices["11"] = 95000; // Nạc
+        c.prices["1"] = 95000;  // Nạc đùi
+        c.updatedAt = new Date().toISOString();
+        localStorage.setItem("tt_fix_dilinh_95000_v1", "1");
+        saveData();
+    } catch (e) { console.warn("Lỗi sửa giá Di Linh:", e); }
+}
+
 // ========== QUẢN LÝ DỮ LIỆU & TÍNH TOÁN ==========
 async function loadData() {
     MASTER_PRODUCTS = DEFAULT_MASTER_PRODUCTS.map(p => ({ ...p }));
@@ -3436,6 +3458,7 @@ async function loadData() {
     }
     if (!Array.isArray(transactionHistory)) transactionHistory = [];
     rebuildCustomerInvoicesMap();
+    applyOneTimeCustomerPriceFix();
 
     document.getElementById("oldDebtInput").value = formatNumber(oldDebt);
     document.querySelectorAll('.price-btn').forEach(b => b.classList.toggle('active', b.dataset.type === currentPriceType));
@@ -3745,30 +3768,75 @@ function parseNumber2(v) {
 function normMonthly(s) {
     return (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").trim();
 }
-function monthlyPriceFor(customer, pid, pname, inlinePrices) {
+const MONTHLY_PRICE_SOURCE_LABEL = {
+    cust: "Giá riêng khách",
+    file: "Giá trong file",
+    general: "Giá chung"
+};
+
+// Tìm khách chịu được gõ thiếu dấu / thiếu dấu cách / viết tắt kí hiệu (VD: "Dilinh", "DL")
+function findCustomerIndexLoose(name) {
+    const idx = findCustomerIndexByName(name);
+    if (idx !== -1) return idx;
+    const key = normMonthly(name).replace(/\s+/g, "");
+    if (!key) return -1;
+    const byName = customerList.findIndex(c => c && normMonthly(c.name).replace(/\s+/g, "") === key);
+    if (byName !== -1) return byName;
+    return customerList.findIndex(c => c && c.symbol && normMonthly(c.symbol).replace(/\s+/g, "") === key);
+}
+
+// Cho biết đơn giá + NGUỒN GIÁ: "cust" = giá sỉ riêng đã lưu của khách, "file" = dòng "Giá sỉ:" trong dữ liệu, "general" = giá sỉ chung
+function monthlyPriceInfo(customer, pid, pname, inlinePrices) {
     const low = normMonthly(pname);
-    if (inlinePrices[low] !== undefined) return inlinePrices[low];
+    const filePrice = (inlinePrices && inlinePrices[low] !== undefined) ? inlinePrices[low] : null;
     const spec = getCustomerSpecificPrice(customer, pid);
-    if (spec !== null && spec > 0) return spec;
+    if (spec !== null && spec > 0) return { unit: spec, source: "cust", filePrice, specPrice: spec };
+    if (filePrice !== null && filePrice > 0) return { unit: filePrice, source: "file", filePrice, specPrice: spec };
     const p = MASTER_PRODUCTS.find(x => x.id === pid);
-    return p ? p.priceSi : 0;
+    return { unit: p ? p.priceSi : 0, source: "general", filePrice, specPrice: spec };
+}
+function monthlyPriceFor(customer, pid, pname, inlinePrices) {
+    return monthlyPriceInfo(customer, pid, pname, inlinePrices).unit;
 }
 
 function computeMonthlyTotals(parsed) {
+    const pidx = findCustomerIndexLoose(parsed.customer);
+    parsed.customerNote = "";
+    if (pidx !== -1) {
+        const canon = customerList[pidx].name;
+        if (canon !== parsed.customer) {
+            parsed.customerNote = `Đã nhận diện "${parsed.customer}" là khách "${canon}".`;
+            parsed.customer = canon;
+        }
+    }
+    const warnings = [];
+    if (pidx === -1) {
+        warnings.push(`Không tìm thấy khách "${parsed.customer}" trong Danh sách khách hàng → đang dùng giá sỉ chung (hoặc giá ghi trong file).`);
+    }
     let grandTotal = 0;
     const perProduct = {};
+    const warned = {};
     parsed.dayRecords.forEach(rec => {
         rec.items.forEach(it => {
-            const unit = monthlyPriceFor(parsed.customer, it.productId, it.name, parsed.inlinePrices);
+            const info = monthlyPriceInfo(parsed.customer, it.productId, it.name, parsed.inlinePrices);
+            const unit = info.unit;
             const line = Math.round(it.quantity * unit);
             it.unitPrice = unit;
+            it.priceSource = info.source;
             it.lineTotal = line;
             grandTotal += line;
-            if (!perProduct[it.productId]) perProduct[it.productId] = { name: it.name, productId: it.productId, quantity: 0, amount: 0 };
+            if (info.source === "cust" && info.filePrice !== null && info.filePrice !== unit && !warned[it.productId]) {
+                warned[it.productId] = 1;
+                warnings.push(`${it.name}: giá ghi trong file (${formatNumber(info.filePrice)} ₫) khác giá sỉ riêng của khách (${formatNumber(unit)} ₫) — đang dùng giá của khách.`);
+            }
+            if (!perProduct[it.productId]) {
+                perProduct[it.productId] = { name: it.name, productId: it.productId, quantity: 0, amount: 0, unitPrice: unit, priceSource: info.source };
+            }
             perProduct[it.productId].quantity = Math.round((perProduct[it.productId].quantity + it.quantity) * 100) / 100;
             perProduct[it.productId].amount += line;
         });
     });
+    parsed.warnings = warnings;
     parsed.perProduct = Object.values(perProduct);
     parsed.grandTotal = grandTotal;
     return parsed;
@@ -3777,22 +3845,30 @@ function computeMonthlyTotals(parsed) {
 function renderMonthlyPreview(parsed) {
     monthlyParsed = parsed;
     const el = document.getElementById("monthlyPreview");
+    const sym = getCustomerSymbol(parsed.customer) || "";
+    const srcLabel = s => MONTHLY_PRICE_SOURCE_LABEL[s] || "";
     let html = `<div class="highlight-box" style="font-size:13px; line-height:1.7;">
-        <b>Khách:</b> ${parsed.customer} | <b>Tháng:</b> ${parsed.month}/${parsed.year} | <b>${parsed.dayRecords.length} ngày</b><br>`;
+        <b>Khách:</b> ${parsed.customer}${sym ? ` <span class="sym-badge">${sym}</span>` : ""} | <b>Tháng:</b> ${parsed.month}/${parsed.year} | <b>${parsed.dayRecords.length} ngày</b><br>`;
+    if (parsed.customerNote) {
+        html += `<div style="color:#1d4ed8;">ℹ️ ${parsed.customerNote}</div>`;
+    }
+    if (parsed.warnings && parsed.warnings.length) {
+        html += `<div style="color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:6px 8px; margin-top:6px;">${parsed.warnings.map(w => "⚠️ " + w).join("<br>")}</div>`;
+    }
     if (parsed.errors.length) {
         html += `<div style="color:#dc2626; margin-top:6px;">⚠️ ${parsed.errors.length} lỗi:<br>${parsed.errors.map(e=>"• "+e).join("<br>")}</div>`;
     } else {
         html += `<b>Tổng cộng:</b><br>`;
         parsed.perProduct.forEach(pp => {
-            html += `&nbsp;&nbsp;${pp.name}: ${formatDecimal(pp.quantity)} kg → ${formatNumber(pp.amount)} ₫<br>`;
+            html += `&nbsp;&nbsp;${pp.name}: ${formatDecimal(pp.quantity)} kg × ${formatNumber(pp.unitPrice)} ₫ → ${formatNumber(pp.amount)} ₫ <span style="color:#64748b; font-size:11px;">(${srcLabel(pp.priceSource)})</span><br>`;
         });
         html += `<b>Thành tiền (tổng): ${formatNumber(parsed.grandTotal)} ₫</b><br>`;
         html += `<div style="font-size:11px; color:#64748b; margin-top:4px;">Dưới đây là bảng chi tiết từng ngày:</div>`;
         html += `<div style="max-height:260px; overflow:auto; border:1px solid #e2e8f0; border-radius:8px; margin-top:6px;"><table style="width:100%; font-size:12px; border-collapse:collapse;">`;
-        html += `<tr style="background:#eef2ff;"><th style="padding:4px;">Ngày</th><th>Mặt hàng</th><th style="text-align:right;">KG</th><th style="text-align:right;">Đơn giá</th><th style="text-align:right;">Thành tiền</th></tr>`;
+        html += `<tr style="background:#eef2ff;"><th style="padding:4px;">Ngày</th><th>Mặt hàng</th><th>Ký</th><th style="text-align:right;">KG</th><th style="text-align:right;">Đơn giá</th><th>Nguồn giá</th><th style="text-align:right;">Thành tiền</th></tr>`;
         parsed.dayRecords.forEach(rec => {
             rec.items.forEach(it => {
-                html += `<tr><td style="padding:3px 4px;">${rec.day}/${rec.mon}</td><td>${it.name}</td><td style="text-align:right;">${formatDecimal(it.quantity)}</td><td style="text-align:right;">${formatNumber(it.unitPrice)}</td><td style="text-align:right;">${formatNumber(it.lineTotal)}</td></tr>`;
+                html += `<tr><td style="padding:3px 4px;">${rec.day}/${rec.mon}</td><td>${it.name}</td><td>${sym}</td><td style="text-align:right;">${formatDecimal(it.quantity)}</td><td style="text-align:right;">${formatNumber(it.unitPrice)}</td><td style="color:#64748b;">${srcLabel(it.priceSource)}</td><td style="text-align:right;">${formatNumber(it.lineTotal)}</td></tr>`;
             });
         });
         html += `</table></div>`;
@@ -3806,14 +3882,20 @@ function applyMonthlyAll() {
     if (!monthlyParsed || monthlyParsed.errors.length) return;
     const p = monthlyParsed;
     const now = new Date();
-    // Tự lưu giá sỉ riêng cho khách nếu chưa có
+    // KHÔNG ghi đè giá sỉ riêng đã lưu của khách. Chỉ bổ sung giá còn thiếu, lấy từ dòng "Giá sỉ:" trong file.
     const idx = findCustomerIndexByName(p.customer);
-    let savedPrices = 0;
-    p.perProduct.forEach(pp => {
-        const unit = monthlyPriceFor(p.customer, pp.productId, pp.name, p.inlinePrices);
-        if (unit > 0 && setCustomerSpecificPrice(p.customer, pp.productId, unit)) savedPrices++;
-    });
-    if (idx !== -1 || savedPrices > 0) saveData();
+    let filledPrices = 0;
+    if (idx !== -1) {
+        p.perProduct.forEach(pp => {
+            if (pp.priceSource !== "file") return;
+            if (getCustomerSpecificPrice(p.customer, pp.productId) !== null) return;
+            if (pp.unitPrice > 0 && setCustomerSpecificPrice(p.customer, pp.productId, pp.unitPrice)) filledPrices++;
+        });
+        if (filledPrices > 0) {
+            customerList[idx].updatedAt = now.toISOString();
+            saveData();
+        }
+    }
 
     p.dayRecords.forEach(rec => {
         const items = rec.items.filter(it => it.quantity > 0).map(it => {
@@ -3852,17 +3934,35 @@ function applyMonthlyAll() {
     populateRevenueAndFilterDropdowns();
     renderHistory();
     updateDailyStats();
-    document.getElementById("monthlyPreview").innerHTML = `<div style="color:#16a34a; font-weight:700;">✅ Đã lưu ${p.dayRecords.length} ngày (${p.dayRecords.length} phiếu) cho "${p.customer}". Tổng: ${formatNumber(p.grandTotal)} ₫</div>`;
+    document.getElementById("monthlyPreview").innerHTML = `<div style="color:#16a34a; font-weight:700;">✅ Đã lưu ${p.dayRecords.length} ngày (${p.dayRecords.length} phiếu) cho "${p.customer}". Tổng: ${formatNumber(p.grandTotal)} ₫${filledPrices > 0 ? ` (đã bổ sung ${filledPrices} giá còn thiếu cho khách)` : ""}</div>`;
     document.getElementById("monthlyInput").value = "";
     document.getElementById("applyMonthlyBtn").style.display = "none";
     monthlyParsed = null;
-    alert(`✅ Đã lưu ${p.dayRecords.length} ngày số liệu cho "${p.customer}"! Tổng: ${formatNumber(p.grandTotal)} ₫`);
+    alert(`✅ Đã lưu ${p.dayRecords.length} ngày số liệu cho "${p.customer}"! Tổng: ${formatNumber(p.grandTotal)} ₫${filledPrices > 0 ? `\nĐã bổ sung ${filledPrices} giá còn thiếu cho khách (lấy từ dòng Giá sỉ trong file).` : ""}`);
 }
 
-document.getElementById("openMonthlyImportBtn").onclick = () => { document.getElementById("monthlyModal").style.display = "flex"; document.getElementById("monthlyPreview").innerHTML = ""; document.getElementById("applyMonthlyBtn").style.display = "none"; };
+function populateMonthlyCustomerSelect() {
+    const sel = document.getElementById("monthlyCustomerSelect");
+    if (!sel) return;
+    const cur = sel.value;
+    const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    let h = `<option value="">-- Theo dòng "Khách:" trong dữ liệu --</option>`;
+    customerList.forEach(c => {
+        h += `<option value="${esc(c.name)}">${esc(c.name)}${c.symbol ? " (" + esc(c.symbol) + ")" : ""}</option>`;
+    });
+    sel.innerHTML = h;
+    if (cur && customerList.some(c => c.name === cur)) sel.value = cur;
+}
+
+document.getElementById("openMonthlyImportBtn").onclick = () => { document.getElementById("monthlyModal").style.display = "flex"; document.getElementById("monthlyPreview").innerHTML = ""; document.getElementById("applyMonthlyBtn").style.display = "none"; populateMonthlyCustomerSelect(); };
 document.getElementById("closeMonthlyBtn").onclick = () => { document.getElementById("monthlyModal").style.display = "none"; monthlyParsed = null; };
 document.getElementById("parseMonthlyBtn").onclick = () => {
     const parsed = parseMonthlySalesText(document.getElementById("monthlyInput").value);
+    const pick = document.getElementById("monthlyCustomerSelect")?.value || "";
+    if (pick) {
+        parsed.customer = pick;
+        parsed.errors = parsed.errors.filter(e => !e.startsWith("Không tìm thấy dòng 'Khách:"));
+    }
     computeMonthlyTotals(parsed);
     renderMonthlyPreview(parsed);
 };
