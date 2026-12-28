@@ -1796,6 +1796,72 @@ function saveCurrentOrderPricesToCustomer(showAlert = true) {
 // ========== XUẤT / NHẬP KHÁCH HÀNG & BẢNG GIÁ RIÊNG (JSON) ==========
 let jsonIoMode = "export";
 
+function resolveCustomerPriceKey(keyRaw) {
+    const key = String(keyRaw == null ? "" : keyRaw).trim();
+    if (!key) return null;
+    if (/^\d+$/.test(key)) {
+        const pid = parseInt(key, 10);
+        return isNaN(pid) ? null : pid;
+    }
+    if (!Object.keys(productNameToId).length) rebuildProductNameMap();
+    const tryExactName = (nm) => {
+        const lower = String(nm || "").toLowerCase().trim();
+        if (!lower) return null;
+        const noAcc = stripVietnameseAccents(lower);
+        if (productNameToId[lower] !== undefined) return productNameToId[lower];
+        if (productNameToId[noAcc] !== undefined) return productNameToId[noAcc];
+        return null;
+    };
+    // Dạng "Tên hàng - Tên khách": bỏ phần sau dấu gạch cuối cùng rồi tìm đúng tên hàng
+    const sepMatch = key.match(/^(.*)\s*[-–—]\s*([^-–—]+)$/);
+    if (sepMatch) {
+        const exactBase = tryExactName(sepMatch[1].trim());
+        if (exactBase !== null) return exactBase;
+    }
+    const exactFull = tryExactName(key);
+    if (exactFull !== null) return exactFull;
+    return resolveProductId(null, key);
+}
+
+function parseCustomerPricesObject(rawPrices) {
+    const clean = {};
+    if (!rawPrices || typeof rawPrices !== "object") return clean;
+    Object.keys(rawPrices).forEach(k => {
+        const pr = parseVNNumber(rawPrices[k]);
+        if (!(pr > 0)) return;
+        const pid = resolveCustomerPriceKey(k);
+        if (pid !== null && pid >= 0) {
+            clean[pid] = Math.round(pr);
+        }
+    });
+    return clean;
+}
+
+function buildCustomerPricesForExport(cust) {
+    const out = {};
+    const custName = String(cust && cust.name || "").trim();
+    const prices = (cust && cust.prices) || {};
+    Object.keys(prices).forEach(k => {
+        const pid = parseInt(k, 10);
+        const pr = parseVNNumber(prices[k]);
+        if (isNaN(pid) || !(pr > 0)) return;
+        const prod = MASTER_PRODUCTS.find(p => p.id === pid);
+        const label = `${prod ? prod.name : "Mã " + pid}${custName ? " - " + custName : ""}`;
+        out[label] = Math.round(pr);
+    });
+    return out;
+}
+
+function getProductDisplayNameForCustomer(pid, custName) {
+    const prod = MASTER_PRODUCTS.find(p => p.id === pid);
+    if (!prod) return "";
+    const name = String(custName || "").trim();
+    if (!name) return prod.name;
+    const spec = getCustomerSpecificPrice(name, pid);
+    if (spec === null || spec <= 0) return prod.name;
+    return `${prod.name} - ${name}`;
+}
+
 function sanitizeCustomerList(rawList) {
     if (!Array.isArray(rawList)) return [];
     const out = [];
@@ -1804,16 +1870,7 @@ function sanitizeCustomerList(rawList) {
         const name = String(item.name || "").trim();
         if (!name || normalizeCustomerKey(name) === "khách lẻ") return;
         const phone = String(item.phone || "").trim();
-        const cleanPrices = {};
-        if (item.prices && typeof item.prices === "object") {
-            Object.keys(item.prices).forEach(k => {
-                const pid = parseInt(k, 10);
-                const pr = parseVNNumber(item.prices[k]);
-                if (!isNaN(pid) && pid >= 0 && pr > 0) {
-                    cleanPrices[pid] = Math.round(pr);
-                }
-            });
-        }
+        const cleanPrices = parseCustomerPricesObject(item.prices);
         out.push({ name, phone, symbol: item.symbol || "", prices: cleanPrices });
     });
     return out;
@@ -1824,7 +1881,12 @@ function buildCustomersExportJson() {
         app: "ThanhThuFood",
         type: "customers_and_custom_prices",
         exportedAt: new Date().toISOString(),
-        customers: sanitizeCustomerList(customerList)
+        customers: sanitizeCustomerList(customerList).map(c => ({
+            name: c.name,
+            phone: c.phone,
+            symbol: c.symbol,
+            prices: buildCustomerPricesForExport(c)
+        }))
     };
     return JSON.stringify(payload, null, 2);
 }
@@ -1859,7 +1921,7 @@ function openJsonIoModal(mode) {
 
     if (mode === "export") {
         titleEl.innerText = "📤 XUẤT KHÁCH HÀNG & BẢNG GIÁ RIÊNG (JSON)";
-        descEl.innerHTML = `Copy toàn bộ JSON bên dưới hoặc bấm <strong>💾 Tải file JSON</strong> để chuyển sang máy Dell / thiết bị khác.`;
+        descEl.innerHTML = `Copy toàn bộ JSON bên dưới hoặc bấm <strong>💾 Tải file JSON</strong> để chuyển sang máy Dell / thiết bị khác. Giá của khách được ghi theo dạng <strong>Tên hàng - Tên khách</strong> (VD: "Đùi - Hường": 90000) cho dễ đọc.`;
         importControls.style.display = "none";
         textarea.readOnly = true;
         textarea.value = buildCustomersExportJson();
@@ -1868,7 +1930,7 @@ function openJsonIoModal(mode) {
         applyBtn.style.display = "none";
     } else {
         titleEl.innerText = "📥 NHẬP KHÁCH HÀNG & BẢNG GIÁ RIÊNG (JSON)";
-        descEl.innerHTML = `Dán JSON đã xuất từ thiết bị khác (hoặc chọn file <strong>.json</strong>), sau đó bấm <strong>📥 Áp dụng dữ liệu</strong>.`;
+        descEl.innerHTML = `Dán JSON đã xuất từ thiết bị khác (hoặc chọn file <strong>.json</strong>), sau đó bấm <strong>📥 Áp dụng dữ liệu</strong>. Nhập được cả giá dạng tên ("Đùi - Hường") lẫn dạng mã số cũ.`;
         importControls.style.display = "block";
         textarea.readOnly = false;
         textarea.value = "";
@@ -2001,14 +2063,7 @@ function mergeRemoteSyncData(remoteData) {
         remoteData.customers.forEach(inc => {
             const name = String(inc.name || "").trim();
             if (!name || normalizeCustomerKey(name) === "khách lẻ") return;
-            const prices = {};
-            if (inc.prices && typeof inc.prices === "object") {
-                Object.keys(inc.prices).forEach(k => {
-                    const pid = parseInt(k, 10);
-                    const pr = parseVNNumber(inc.prices[k]);
-                    if (!isNaN(pid) && pid >= 0 && pr > 0) prices[pid] = Math.round(pr);
-                });
-            }
+            const prices = parseCustomerPricesObject(inc.prices);
             cleanRemote.push({ name, phone: String(inc.phone || "").trim(), prices, updatedAt: inc.updatedAt || now });
         });
         cleanRemote.forEach(inc => {
@@ -3592,13 +3647,15 @@ function priceSymbolBadge(pid) {
 function renderProductRows() {
     let tbody = document.getElementById("productRows");
     let h = "";
+    const activeCustForLabels = (document.getElementById("customerName")?.value || "").trim();
+    const escOptLabel = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     orderRows.forEach((r, idx) => {
         let price = getProductPrice(r.productId);
         let qty = parseFloat(r.quantity) || 0;
         let merchValue = qty * price;
         let paid = parseFloat(r.paidAmount) || 0;
         h += `<tr>
-            <td><select class="product-select" data-idx="${idx}">${MASTER_PRODUCTS.map((p, pIdx) => `<option value="${p.id}" ${r.productId === p.id ? 'selected' : ''}>${pIdx + 1}. ${p.name}</option>`).join('')}</select></td>
+            <td><select class="product-select" data-idx="${idx}">${MASTER_PRODUCTS.map((p, pIdx) => `<option value="${p.id}" ${r.productId === p.id ? 'selected' : ''}>${pIdx + 1}. ${escOptLabel(getProductDisplayNameForCustomer(p.id, activeCustForLabels) || p.name)}</option>`).join('')}</select></td>
             <td><input type="text" class="qty-input" data-idx="${idx}" value="${formatDecimal(qty)}" style="text-align:right; width:100px;"></td>
             <td>${currentPriceType === "custom" ? `<input type="text" class="price-custom" data-idx="${idx}" value="${formatNumber(customPrices[r.productId] !== undefined ? customPrices[r.productId] : price)}" style="text-align:right; width:120px;">` : `<div class="price-display">${formatNumber(price)} ₫${priceSymbolBadge(r.productId)}</div>`}</td>
             <td><div class="total-money">${formatNumber(merchValue)} ₫</div></td>
