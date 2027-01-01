@@ -242,6 +242,63 @@
             border-color: #fde68a;
             color: #92400e;
         }
+        .customer-price-sheet-box {
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 14px;
+            border: 1.5px solid #bae6fd;
+            background: #f0f9ff;
+        }
+        .cps-head {
+            font-size: 12px;
+            line-height: 1.5;
+            font-weight: 700;
+            color: #075985;
+        }
+        .cps-head.frame-active { color: #166534; }
+        .cps-head.frame-old { color: #92400e; }
+        .cps-note {
+            font-size: 11px;
+            color: #92400e;
+            margin-top: 4px;
+            line-height: 1.4;
+        }
+        .cps-empty {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 6px;
+        }
+        .cps-grid {
+            margin-top: 8px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 6px;
+            max-height: 210px;
+            overflow-y: auto;
+        }
+        .cps-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 5px 8px;
+            font-size: 11.5px;
+            min-width: 0;
+        }
+        .cps-name {
+            font-weight: 700;
+            color: #0f172a;
+            overflow-wrap: anywhere;
+        }
+        .cps-price {
+            font-weight: 800;
+            color: #0f766e;
+            white-space: nowrap;
+            font-family: monospace;
+        }
         .table-wrapper { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
         .products-table {
             width: 100%;
@@ -1091,6 +1148,7 @@ Giá sỉ: Nách 90000 | Nạc 95000 | Tai 75000
                 <input type="text" id="customerSymbol" placeholder="VD: DL, HY, H" maxlength="4" style="width:110px; padding:9px 10px; border:1.5px solid #cbd5e1; border-radius:12px; font-size:14px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">
                 <span style="font-size:11px; color:#94a3b8;">Nhìn phát biết giá của khách sỉ nào</span>
             </div>
+            <div class="customer-price-sheet-box" id="customerPriceSheetBox" style="display:none;"></div>
             <div class="customer-row" style="align-items:center;">
                 <label style="font-weight:700; color:#0f172a; font-size:13px; min-width:130px;">📅 Ngày hóa đơn:</label>
                 <input type="date" id="invoiceDate" style="flex:1; min-width:140px; padding:11px 12px; border:1.5px solid #cbd5e1; border-radius:16px; font-size:14px; background:#fff; font-weight:500;">
@@ -5049,7 +5107,73 @@ function priceSymbolBadge(pid) {
     return "";
 }
 
+function updateCustomerPriceSheetBox() {
+    const box = document.getElementById("customerPriceSheetBox");
+    if (!box) return;
+    const custName = (document.getElementById("customerName")?.value || "").trim();
+    const idx = findCustomerIndexByName(custName);
+    if (idx === -1 || !custName || normalizeCustomerKey(custName) === "khách lẻ") {
+        box.style.display = "none";
+        box.innerHTML = "";
+        return;
+    }
+
+    const cust = customerList[idx];
+    const dateYmd = getInvoiceDateYmd();
+    const info = getCustomerPriceFrameForDate(cust, dateYmd);
+    const frames = getCustomerPriceFramesSorted(cust);
+    const products = getProductsForDate(dateYmd);
+    const items = [];
+    products.forEach(p => {
+        const price = getCustomerSpecificPrice(cust.name, p.id, dateYmd);
+        if (price !== null && price > 0) items.push({ p, price });
+    });
+
+    const esc = (s) => String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const fmtDmy = (ymd) => {
+        const parts = String(ymd || "").split("-");
+        return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(ymd || "");
+    };
+    const sym = (document.getElementById("customerSymbol")?.value || getCustomerSymbol(cust.name) || "").trim().toUpperCase();
+    const symBadge = sym ? ` <span class="sym-badge">${esc(sym)}</span>` : "";
+
+    let title;
+    let titleClass;
+    if (info && info.kind === "frame") {
+        title = `📋 <strong>Bảng giá đang áp dụng</strong> — khung từ ${fmtDmy(info.from)}`;
+        titleClass = "frame-active";
+    } else if (frames.length) {
+        title = `📋 <strong>Bảng giá hiện tại</strong> (trước ${fmtDmy(frames[0].from)})`;
+        titleClass = "frame-old";
+    } else {
+        title = `📋 <strong>Bảng giá hiện tại</strong> của khách`;
+        titleClass = "frame-old";
+    }
+
+    let html = `<div class="cps-head ${titleClass}"><span>${title} — <strong>${esc(cust.name)}</strong>${symBadge} · <strong>${items.length} mã</strong></span></div>`;
+    if (info && info.kind !== "frame" && frames.length) {
+        html += `<div class="cps-note">Khách có khung giá mới từ ${fmtDmy(frames[0].from)} — đổi "Ngày hóa đơn" từ ${fmtDmy(frames[0].from)} để dùng bảng giá mới.</div>`;
+    }
+    if (currentPriceType === "le") {
+        html += `<div class="cps-note">⚠️ Đang ở chế độ Bán lẻ — giá bán sẽ tính theo giá lẻ. Bảng dưới đây là bảng giá sỉ của khách để tham khảo.</div>`;
+    }
+    if (!items.length) {
+        html += `<div class="cps-empty">Khách chưa có bảng giá riêng — đang dùng giá chung.</div>`;
+    } else {
+        html += `<div class="cps-grid">${items.map(({ p, price }) => {
+            const pSyms = Array.isArray(p.customerSymbols) && p.customerSymbols.length
+                ? p.customerSymbols.map(s => `<span class="sym-badge" style="margin-left:3px;">${esc(s)}</span>`).join("")
+                : "";
+            return `<div class="cps-item"><span class="cps-name">${esc(p.name)}${pSyms}</span><span class="cps-price">${formatNumber(price)} ₫</span></div>`;
+        }).join("")}</div>`;
+    }
+    box.innerHTML = html;
+    box.style.display = "block";
+}
+
 function updatePriceFrameBanner() {
+    updateCustomerPriceSheetBox();
     const el = document.getElementById("priceFrameBanner");
     if (!el) return;
     const custName = (document.getElementById("customerName")?.value || "").trim();
